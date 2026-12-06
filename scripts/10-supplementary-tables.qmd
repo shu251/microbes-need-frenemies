@@ -1,5 +1,5 @@
 ---
-title: "10 — Supplementary tables S3–S9 for the Results"
+title: "10 — Supplementary tables, one per Results section"
 author: "Hu Lab"
 date: last-modified
 format:
@@ -10,42 +10,43 @@ format:
     df-print: paged
 ---
 
-<!-- >SKH: 2026-11-22 DRAFT, not in the repo yet, untested (no R where it was written).
-     Standalone: reads only output-tables/ CSVs written by 02-08 and changes nothing upstream.
-     Proposed location: scripts/10-supplementary-tables.qmd (not in the _quarto.yml render list). -->
+<!-- >SKH: 2026-11-24 PROPOSED revision, not applied, untested (no R where it was written).
+     Replaces the 2026-11-22 layout (Tables S3-S9 in one workbook) with one table per
+     Results section. Backup of the 11-22 version:
+     drafts/10_by_section_2026-11-24/BACKUP_10-supplementary-tables_2026-11-24.qmd
+     (the 11-22 version is also committed: git 4f5e53d).
+     Standalone: reads only output-tables/ CSVs written by 02-08 and changes nothing upstream. -->
 
 # What this script does
 
-The Results text cited about 33 output CSVs. This script gathers them into **seven
-supplementary tables** (Tables S3–S9) and one data file (Data S1), so the text can cite
-a table number instead of a CSV name. It does **no new statistics**. Every value is read
-from a table that an earlier script wrote. Only these operations happen here:
+It gathers the output tables that the Results text cites into **one supplementary table
+per Results section**, so each section cites one table. It does **no new statistics**:
+every value is read from a table that an earlier script wrote. Only these operations
+happen here: **rename** columns, **join** tables that describe the same thing,
+**stack** tables that share a layout, and **sum** pair-level TPM into lineage-level
+expression shares (Table S5a).
 
-* **rename** columns to manuscript wording
-* **join** tables that describe the same thing (one KEGG category, one lineage, one feature)
-* **stack** tables that share a layout, with a column naming the source
-* **sum** pair-level TPM into lineage-level expression shares (Table S6)
+| Results section | Figure | Table | Parts (one sheet each) | Built from |
+|---|---|---|---|---|
+| A. Vent fluids | 1 | Table 1 (main text) | (not built here) | `table-01.csv` |
+| B. Metatranscriptome overview | 1, S1, S2 | **Table S2** | a rank choice; b composition | 02, 03 |
+| C. Taxonomic and functional structure | 2, S3, S4 | **Table S3** | a PERMANOVA + PERMDISP; b ΔR²; c Procrustes; d envfit; e dbRDA; f category gradients | 04 |
+| D. Vent vs. non-vent functions | 3 | **Table S4** | a KEGG level-B categories; b KOs per habitat class | 05 |
+| E. Lineages expressing vent-only KOs | 4, Text S1 | **Table S5** | a lineages; b carriers; c depth and occupancy tests; d leave-one-field-out; e sequencing depth | 05b, 05, 08 |
+| F. Trophic-mode panel | 5, S7 | **Table S6** | a features (one row per feature); b by lineage; c vent-only lineage × feature pairs; d per sample | 06, 07 |
+| E (long list) | 4 | **Data S1** | every habitat-associated lineage-resolved KO | 05b |
 
-Each table keeps a `source_table` column (or a note in its sheet), so any number in the
-manuscript can be traced back to the script that made it.
+Table S1 (libraries, accessions) already exists and is not built here.
 
-| Table | Contents | Built from (script: output table) |
-|---|---|---|
-| S3 | Taxonomic rank choice and composition | 02: `02_grain_curve`, `02_resolution_by_depth`; 03: `03_taxa_vent_vs_nonvent_group`, `03_taxa_vent_vs_nonvent_L4` |
-| S4 | Community-level statistics, one row per test | 04: `04_env_effects`, `04_delta_r2`, `04_procrustes_habitat_check`, `04_q1_pcoa_envfit`, `04_q1_dbrda_summary`, `04_q1_dbrda_per_variable`, `04_q1_imputation_sensitivity` |
-| S5 | KEGG level-B categories | 05: `05_composition_kegg`, `05_kegg_by_habitat`, `05_class_kegg_enrichment` |
-| S6 | Lineages (class level) | 05b: `05b_lineage_repertoire`, `05b_taxon_ko_habitat`, `05b_carrier_summary`; 05: `05_composition_taxon` |
-| S7 | Robustness of the vent-only result | 08: `08_lineage_headline_sweep`, `08_field_drop_lineage`, `08_depth_matched_depths` |
-| S8 | Trophic-mode panel, one row per feature | 06: `06_panel_habitat`, `06_panel_feature_taxon_breadth`; 07: `07_panel_ko_delta` |
-| S9 | Trophic-mode panel by lineage | 06: `06_panel_taxon_mode_summary`, `06_panel_taxon_presence`, `06_panel_unit_summary` |
-| Data S1 | Every habitat-associated lineage-resolved KO | 05b: `05b_taxon_ko_habitat` |
+**Culling.** Each table's README sheet says which Results sentence uses each part and
+which figure already shows it. To drop a part, add its name to `DROP` below and
+re-render; nothing else needs to change.
 
-Outputs:
+Outputs, in `output-tables/supplementary/`:
 
-* `output-tables/supplementary/Supplementary_Tables_S3-S9.xlsx`, with one sheet per table part
-  (S3a, S3b, …) and a `README` sheet
-* the same sheets as individual CSVs in `output-tables/supplementary/`, for anyone without Excel
-* `output-tables/supplementary/Data_S1_lineage_resolved_KOs.csv`
+* `Table_S2.xlsx` … `Table_S6.xlsx`, one workbook per Results section, each with a `README`
+  sheet, plus every sheet as a CSV (`Table_S2a.csv`, …) for anyone without Excel
+* `Data_S1_lineage_resolved_KOs.csv`
 
 **Run order.** Render after 02–08 are current:
 `quarto render scripts/10-supplementary-tables.qmd` from the repo root.
@@ -58,9 +59,14 @@ Outputs:
 # locator: root (render) or scripts/ (interactive)
 source(if (file.exists("_setup.R")) "_setup.R" else "scripts/_setup.R")
 
-# writexl writes .xlsx with no Java or system dependencies. It is not yet used elsewhere
-# in the repo: install once with install.packages("writexl").
+# writexl writes .xlsx with no Java or system dependencies: install.packages("writexl").
 stopifnot("writexl is needed: install.packages('writexl')" = requireNamespace("writexl", quietly = TRUE))
+```
+
+```{r cull}
+# Parts to leave out of the supplement, by sheet name (for example c("S3b", "S3d")).
+# Empty = write everything.
+DROP <- character(0)
 ```
 
 ```{r paths}
@@ -79,16 +85,17 @@ read_out <- function(name) {
 }
 ```
 
-The date each input table was written. Check it before you submit: every table should
-come from the same round of renders.
+The date each input table was written. Every table should come from the same round of
+renders.
 
 ```{r input-dates}
 inputs <- c("02_grain_curve", "02_resolution_by_depth",
             "03_taxa_vent_vs_nonvent_group", "03_taxa_vent_vs_nonvent_L4",
             "04_env_effects", "04_delta_r2", "04_procrustes_habitat_check", "04_q1_pcoa_envfit",
             "04_q1_dbrda_summary", "04_q1_dbrda_per_variable", "04_q1_imputation_sensitivity",
+            "04_cog_category_gradient", "04_kegg_category_gradient",
             "05_composition_kegg", "05_kegg_by_habitat", "05_class_kegg_enrichment",
-            "05_composition_taxon",
+            "05_ko_habitat_class", "05_composition_taxon",
             "05b_lineage_repertoire", "05b_taxon_ko_habitat", "05b_carrier_summary",
             "06_panel_habitat", "06_panel_feature_taxon_breadth", "06_panel_taxon_mode_summary",
             "06_panel_taxon_presence", "06_panel_unit_summary",
@@ -99,37 +106,35 @@ input_dates <- tibble(table = inputs,
 input_dates
 ```
 
-# Table S3: taxonomic rank choice and composition (scripts 02, 03)
+# Table S2 — Results B: metatranscriptome overview (scripts 02, 03)
 
-**S3a.** For each taxonomic rank ("grain"), the share of scaledTPM resolved to that rank,
-and how much taxonomic variation habitat and vent field explain (PERMANOVA). Results B
-cites these values for choosing rank 4. `matrix` is `taxonomy` (all taxa) or
-`taxonomy_prev` (after the ≥ 4-sample prevalence filter).
+**S2a. Rank choice.** For each taxonomic rank, the share of scaledTPM resolved to that
+rank, and how much taxonomic variation habitat and vent field explain (PERMANOVA).
+`matrix` is all taxa or prevalence filtered (taxa in ≥ 4 of 21 libraries).
 
-```{r s3a}
-s3a <- read_out("02_grain_curve") |>
+```{r s2a}
+s2a <- read_out("02_grain_curve") |>
   filter(matrix %in% c("taxonomy", "taxonomy_prev")) |>
   left_join(read_out("02_resolution_by_depth") |> select(grain, resolved_frac_tpm),
             by = "grain") |>
   transmute(rank = grain,
             matrix = recode(matrix, taxonomy = "All taxa",
-                            taxonomy_prev = "Prevalence filtered (>= 4 samples)"),
+                            taxonomy_prev = "Prevalence filtered (>= 4 of 21 libraries)"),
             factor = recode(term, vent_bin = "Habitat (vent vs. non-vent)", field = "Vent field"),
             n_taxa = n_features,
             permanova_R2 = R2, permanova_p = p, permdisp_p = dispersion_p,
             resolved_share_tpm = resolved_frac_tpm,
             source_table = "02_grain_curve; 02_resolution_by_depth") |>
   arrange(matrix, factor, rank)
-s3a
+s2a
 ```
 
-**S3b.** Mean (SD) share of scaledTPM per sample in vent and non-vent samples. The rows
-are supergroups, with dinoflagellates, ciliates and Syndiniales listed as separate groups
-(`level = "Group"`), and then class-level lineages (`level = "Class (rank 4)"`).
-Results B and Figure 1 use these values.
+**S2b. Composition.** Mean (SD) share of scaledTPM per sample in vent and non-vent
+samples, for supergroups (`level = "Group"`) and class-level lineages
+(`level = "Class (rank 4)"`).
 
-```{r s3b}
-s3b <- bind_rows(
+```{r s2b}
+s2b <- bind_rows(
   read_out("03_taxa_vent_vs_nonvent_group") |>
     mutate(level = "Group", lineage = cur_group, source_table = "03_taxa_vent_vs_nonvent_group"),
   read_out("03_taxa_vent_vs_nonvent_L4") |>
@@ -138,98 +143,108 @@ s3b <- bind_rows(
   transmute(level, group = cur_group, lineage,
             vent_mean_pct, vent_sd_pct, nonvent_mean_pct, nonvent_sd_pct, source_table) |>
   arrange(level, desc(vent_mean_pct))
-s3b
+s2b
 ```
 
-# Table S4: community-level statistics (script 04)
+# Table S3 — Results C: taxonomic and functional structure (script 04)
 
-This is one long table with one row per test, so every statistic in Results C has a
-single place to cite. Every test reads into the same columns:
+One sheet per test, so a test can be dropped on its own. Every sheet uses the same
+columns: `test`, `matrix` (taxonomy or function), `factor`, `subset` (samples used and
+any conditioning), `statistic`, `value`, `p`, `n`, `source_table`.
 
-* `test`: which analysis (PERMANOVA, PERMDISP, ΔR², Procrustes, envfit, dbRDA)
-* `matrix`: taxonomy or function
-* `factor`: the factor or environmental variable tested
-* `subset`: the samples used (all 19, or the 13 vent samples), plus any conditioning
-* `statistic`, `value`, `p`
-
-```{r s4}
-# PERMANOVA (R2, p) and PERMDISP (p) share one source row, so they are split into two rows
+```{r s3}
+# S3a. PERMANOVA (R2, p) and PERMDISP (p) share one source row: split into two rows
 env <- read_out("04_env_effects")
-s4_permanova <- bind_rows(
+s3a <- bind_rows(
   env |> transmute(test = "PERMANOVA", matrix, factor = contrast, subset = "All samples",
                    statistic = "R2", value = R2, p, n = n_units),
   env |> transmute(test = "PERMDISP", matrix, factor = contrast, subset = "All samples",
                    statistic = "dispersion test", value = NA_real_, p = dispersion_p, n = n_units)
 ) |> mutate(source_table = "04_env_effects")
 
-# Delta R2 = R2(taxonomy) - R2(function); jackknife 95% CI. A CI that spans 0 = not different.
-s4_delta <- read_out("04_delta_r2") |>
+# S3b. Delta R2 = R2(taxonomy) - R2(function); jackknife 95% CI (spans 0 = not different)
+s3b <- read_out("04_delta_r2") |>
   transmute(test = "Delta R2 (taxonomy - function)", matrix = "both",
             factor = recode(term, vent_bin = "Habitat (vent vs. non-vent)", field = "Vent field"),
             subset = glue("All samples; 95% jackknife CI {round(ci_low, 3)} to {round(ci_high, 3)}"),
             statistic = "Delta R2", value = delta_observed, p = NA_real_, n = 19,
             source_table = "04_delta_r2")
 
-# Procrustes: taxonomic vs. functional PCoA, on 2-4 axes, for all samples, vents only,
-# and with habitat means removed
-s4_procrustes <- read_out("04_procrustes_habitat_check") |>
+# S3c. Procrustes, taxonomic vs. functional PCoA on 2-4 axes: all samples, vents only,
+# habitat means removed
+s3c <- read_out("04_procrustes_habitat_check") |>
   transmute(test = "Procrustes", matrix = "taxonomy vs. function",
             factor = glue("{k_axes} PCoA axes"), subset = test,
             statistic = "r", value = procrustes_r, p, n = n_units,
             source_table = "04_procrustes_habitat_check")
 
-# envfit: environmental vectors on the first two PCoA axes (vent samples).
+# S3d. envfit on the first two PCoA axes (vent samples).
 # p_free = unrestricted permutations; p_within_field = permutations within vent field
-s4_envfit <- read_out("04_q1_pcoa_envfit") |>
+s3d <- read_out("04_q1_pcoa_envfit") |>
   pivot_longer(c(p_free, p_within_field), names_to = "perm", values_to = "p") |>
   transmute(test = "envfit", matrix = recode(level, ko = "function"), factor = variable,
             subset = if_else(perm == "p_free", "Vent samples",
                              "Vent samples; permutations within vent field"),
             statistic = "r2", value = r2, p, n = 13, source_table = "04_q1_pcoa_envfit")
 
-# dbRDA, full model after VIF screening (CH4 removed as collinear) and forward selection
-s4_dbrda <- read_out("04_q1_dbrda_summary") |>
-  transmute(test = "dbRDA (full model)", matrix = recode(level, ko = "function"),
-            factor = glue("TEMP + pH + Mg; selected: {selected}"), subset = "Vent samples",
-            statistic = "adj. R2", value = full_adjR2, p = global_p, n = 13,
-            source_table = "04_q1_dbrda_summary")
+# S3e. dbRDA (vent samples): full model after VIF screening (CH4 removed as collinear) and
+# forward selection; each variable alone and conditioned on vent field; and each variable
+# alone without the sample whose pH and CH4 were imputed (SirVentsAlot)
+s3e <- bind_rows(
+  read_out("04_q1_dbrda_summary") |>
+    transmute(test = "dbRDA (full model)", matrix = recode(level, ko = "function"),
+              factor = glue("TEMP + pH + Mg; selected: {selected}"), subset = "Vent samples",
+              statistic = "adj. R2", value = full_adjR2, p = global_p, n = 13,
+              source_table = "04_q1_dbrda_summary"),
+  read_out("04_q1_dbrda_per_variable") |>
+    pivot_longer(-c(level, variable), names_to = c(".value", "model"),
+                 names_pattern = "(adjR2|p)_(alone|given_field)") |>
+    transmute(test = "dbRDA (single variable)", matrix = recode(level, ko = "function"),
+              factor = variable,
+              subset = if_else(model == "alone", "Vent samples",
+                               "Vent samples; conditioned on vent field"),
+              statistic = "adj. R2", value = adjR2, p, n = 13,
+              source_table = "04_q1_dbrda_per_variable"),
+  read_out("04_q1_imputation_sensitivity") |>
+    transmute(test = "dbRDA (single variable)", matrix = recode(level, ko = "function"),
+              factor = variable, subset = "Vent samples, imputed sample removed",
+              statistic = "adj. R2", value = adjR2_alone_no_imputed, p = p_alone_no_imputed,
+              n = n_units, source_table = "04_q1_imputation_sensitivity")
+)
 
-# dbRDA, one variable at a time: alone, and conditioned on vent field
-s4_dbrda_var <- read_out("04_q1_dbrda_per_variable") |>
-  pivot_longer(-c(level, variable), names_to = c(".value", "model"),
-               names_pattern = "(adjR2|p)_(alone|given_field)") |>
-  transmute(test = "dbRDA (single variable)", matrix = recode(level, ko = "function"),
-            factor = variable,
-            subset = if_else(model == "alone", "Vent samples", "Vent samples; conditioned on vent field"),
-            statistic = "adj. R2", value = adjR2, p, n = 13,
-            source_table = "04_q1_dbrda_per_variable")
+# S3f. Category x environmental variable scan (vent samples): Spearman rho, permutation p,
+# BH q within each annotation family (COG, KEGG level B). New in this version: Results C
+# cites it (1 of 72 COG tests significant; Figure S4).
+s3f <- bind_rows(
+  read_out("04_cog_category_gradient") |>
+    transmute(annotation = "COG", category = cog, description, variable,
+              rho, p_perm, q_bh, significant, n_kos, pct_tpm,
+              source_table = "04_cog_category_gradient"),
+  read_out("04_kegg_category_gradient") |>
+    transmute(annotation = "KEGG level B", category = as.character(kegg), description, variable,
+              rho, p_perm, q_bh, significant, n_kos, pct_tpm,
+              source_table = "04_kegg_category_gradient")
+) |> arrange(q_bh)
 
-# Imputation check: single-variable dbRDA without the one sample (SirVentsAlot) whose pH
-# and CH4 were filled with the Gorda Ridge vent mean
-s4_impute <- read_out("04_q1_imputation_sensitivity") |>
-  transmute(test = "dbRDA (single variable)", matrix = recode(level, ko = "function"),
-            factor = variable, subset = "Vent samples, imputed sample removed",
-            statistic = "adj. R2", value = adjR2_alone_no_imputed, p = p_alone_no_imputed,
-            n = n_units, source_table = "04_q1_imputation_sensitivity")
-
-s4 <- bind_rows(s4_permanova, s4_delta, s4_procrustes, s4_envfit,
-                s4_dbrda, s4_dbrda_var, s4_impute) |>
-  mutate(across(c(factor, subset), as.character))
-s4
+# shared columns, so the test sheets read the same way
+s3a_e <- list(S3a = s3a, S3b = s3b, S3c = s3c, S3d = s3d, S3e = s3e) |>
+  map(\(df) mutate(df, across(c(factor, subset), as.character)))
+s3a_e$S3a
 ```
 
-# Table S5: KEGG level-B categories (script 05)
+# Table S4 — Results D: vent vs. non-vent functions (script 05)
 
-One row per KEGG level-B category. The Figure 3 numbers in Results D come from here:
+**S4a.** One row per KEGG level-B category (Figure 3):
 
 * **Cliff's δ** (vent vs. non-vent, 78 sample pairs) and its permutation tier.
   `delta_tier` marks *, ** or *** for above the 50th, 75th or 95th percentile of the
   permuted largest |δ|; only *** counts as significant.
 * **Mean share** of expression in vent and non-vent samples.
-* **Fisher enrichment** of each KO habitat class (vent-associated, shared, non-vent-associated)
-  in the category: observed KOs `k_*`, expected `exp_*` and BH-adjusted `q_*`.
+* **Fisher enrichment** of each community-level KO habitat class (vent-associated, shared,
+  non-vent-associated) in the category: observed KOs `k_*`, expected `exp_*`, BH `q_*`.
+  A ratio below expected is under-representation, not enrichment.
 
-```{r s5}
+```{r s4a}
 enrich_wide <- read_out("05_class_kegg_enrichment") |>
   mutate(class = recode(class_group, "Vent-associated" = "vent", "Shared" = "shared",
                         "Non-vent-associated" = "nonvent")) |>
@@ -239,7 +254,7 @@ enrich_wide <- read_out("05_class_kegg_enrichment") |>
   rename_with(\(x) str_replace(x, "^expected_", "exp_"), starts_with("expected_")) |>
   rename_with(\(x) str_replace(x, "^q_bh_", "q_"), starts_with("q_bh_"))
 
-s5 <- read_out("05_composition_kegg") |>
+s4a <- read_out("05_composition_kegg") |>
   left_join(read_out("05_kegg_by_habitat"), by = "description") |>
   left_join(enrich_wide, by = "description") |>
   transmute(kegg_level_A = a_description, kegg_level_B = description,
@@ -248,31 +263,29 @@ s5 <- read_out("05_composition_kegg") |>
             mean_share_vent = `mean_share_Vent`, mean_share_nonvent = `mean_share_Non-vent`,
             pick(starts_with("k_"), starts_with("exp_"), starts_with("q_"))) |>
   arrange(desc(cliffs_delta))
-s5
+s4a
 ```
 
-Figure 3B uses the KO class totals. They are a footnote to S5, not a separate table.
+**S4b.** Number of community-level KOs in each habitat class (Figure 3B totals).
 
-```{r s5-footnote}
-s5_ko_classes <- read_out("05_ko_habitat_class") |> count(habitat_class, name = "n_KOs")
-s5_ko_classes
+```{r s4b}
+s4b <- read_out("05_ko_habitat_class") |> count(habitat_class, name = "n_KOs")
+s4b
 ```
 
-# Table S6: lineages (scripts 05b, 05)
+# Table S5 — Results E: lineages expressing vent-only KOs (scripts 05b, 05, 08)
 
-**S6a.** One row per class-level lineage that has at least one habitat-associated
-lineage-resolved KO. Results E and Figure 4 come from here:
+**S5a.** One row per class-level lineage with at least one habitat-associated
+lineage-resolved KO (Figure 4):
 
-* counts of the lineage's KOs in each habitat class (`n_vent_only` … `n_nonvent_only`)
-* `frac_vent_or_shared` (Figure 4A): the share of its KOs that are vent-only, vent-skewed or
-  shared. Lineages with < 15 KOs are flagged in `below_15_KOs`.
-* `share_of_vent_only_expr`: its share of all vent-only KO expression (summed TPM in vent
-  samples, Figure 4B). `share_of_nonvent_only_expr` is the same for non-vent-only KOs at
-  non-vent sites (Figure 4C).
-* `lineage_habitat` ("shared" = detected in ≥ 3 samples in each habitat) and the
-  taxon-level Cliff's δ on mean share, from 05
+* counts of the lineage's lineage-resolved KOs in each habitat class
+* `frac_vent_or_shared` (Figure 4A): share that is vent-only, vent-skewed or shared;
+  lineages with < 15 KOs are flagged in `below_15_KOs`
+* `share_of_vent_only_expr`: share of all vent-only KO expression (summed TPM in vent
+  samples; Figure 4B); `share_of_nonvent_only_expr` is the same at non-vent sites (Figure 4C)
+* `lineage_habitat` and the taxon-level Cliff's δ on mean share, from 05
 
-```{r s6a}
+```{r s5a}
 pairs <- read_out("05b_taxon_ko_habitat")
 
 # expression shares: sum each lineage's pair TPM within a pair class, divided by the class total
@@ -284,7 +297,7 @@ expr_share <- function(cls, tpm_col) {
     select(cur_L4, share)
 }
 
-s6a <- read_out("05b_lineage_repertoire") |>
+s5a <- read_out("05b_lineage_repertoire") |>
   left_join(expr_share("vent_only", tpm_vent) |> rename(share_of_vent_only_expr = share),
             by = "cur_L4") |>
   left_join(expr_share("nonvent_only", tpm_nonvent) |> rename(share_of_nonvent_only_expr = share),
@@ -301,67 +314,62 @@ s6a <- read_out("05b_lineage_repertoire") |>
             share_of_nonvent_only_expr = replace_na(share_of_nonvent_only_expr, 0),
             mean_share_vent, mean_share_nonvent, taxon_cliffs_delta, taxon_delta_significant) |>
   arrange(desc(share_of_vent_only_expr))
-s6a
+s5a
 ```
 
-**S6b.** Who carries the habitat-only KOs: vent-only and non-vent-only lineage-resolved KOs,
-split by the lineage's own habitat class. `frac_KOs` is the share of lineage-resolved KOs
-and `share_expr` the share of expression. These are the 94% and 95.6% values in Results E.
+**S5b.** Carriers: vent-only and non-vent-only lineage-resolved KOs split by the
+lineage's own habitat class (`frac_KOs` = share of lineage-resolved KOs, `share_expr` =
+share of expression).
 
-```{r s6b}
-s6b <- read_out("05b_carrier_summary") |>
+```{r s5b}
+s5b <- read_out("05b_carrier_summary") |>
   transmute(panel, lineage_habitat = taxon_habitat, n_KOs = n_ko, frac_KOs = frac_ko,
             share_expr = share, n_lineages = n_taxa)
-s6b
+s5b
 ```
 
-# Table S7: robustness of the vent-only result (script 08)
+**S5c–e. Robustness (Supplementary Text S1).**
 
-This table goes with Supplementary Text S1.
+* **S5c.** For each depth scheme and occupancy rule: vent-only lineage-resolved KOs, how
+  many of the 05b set are kept, and the share carried by lineages present in both
+  habitats (medians with 95% ranges over 100 draws).
+* **S5d.** The same, leaving out one vent field at a time (no subsampling).
+* **S5e.** Median sequencing depth and KOs detected per sample under each scheme.
 
-* **S7a.** For each depth scheme (`none` = no subsampling; `nonvent_to_vent` = non-vent
-  samples subsampled to vent depths; `common_vent_median`; `common_min` = every sample cut to
-  the shallowest) and each occupancy rule: the number of vent-only lineage-resolved KOs, how
-  many of the 103 from 05b are kept, and the share carried by lineages present in both
-  habitats. Values are medians with 95% ranges over 100 draws.
-* **S7b.** The same, leaving out one vent field at a time (no subsampling).
-* **S7c.** Median sequencing depth and number of KOs detected per sample under each scheme.
-
-```{r s7}
-s7a <- read_out("08_lineage_headline_sweep") |>
+```{r s5c-e}
+# n_kept_of_05b: was "n_kept_of_103"; the 05b total changes under the 2026-11-23 habitat rule
+s5c <- read_out("08_lineage_headline_sweep") |>
   transmute(depth_scheme = scheme, occupancy_rule = rule,
             n_vent_only = n_vent_only_med, n_vent_only_lo, n_vent_only_hi,
-            n_kept_of_103 = n_kept_from_05b_med, n_kept_lo = n_kept_from_05b_lo,
+            n_kept_of_05b = n_kept_from_05b_med, n_kept_lo = n_kept_from_05b_lo,
             n_kept_hi = n_kept_from_05b_hi,
             frac_on_lineages_in_both = frac_on_shared_lineages_med,
             frac_lo = frac_on_shared_lineages_lo, frac_hi = frac_on_shared_lineages_hi)
-s7b <- read_out("08_field_drop_lineage") |>
+s5d <- read_out("08_field_drop_lineage") |>
   transmute(field_left_out = dropped, n_vent_samples = n_vent_units, occupancy_rule = rule,
-            n_vent_only, n_kept_of_103 = n_kept_from_05b,
+            n_vent_only, n_kept_of_05b = n_kept_from_05b,
             frac_on_lineages_in_both = frac_on_shared_lineages,
             expr_on_lineages_in_both = expr_on_shared_lineages)
-s7c <- read_out("08_depth_matched_depths") |>
+s5e <- read_out("08_depth_matched_depths") |>
   rename(depth_scheme = scheme, habitat = vent_bin)
-s7a
+s5c
 ```
 
-# Table S8: trophic-mode panel, one row per feature (scripts 06, 07)
+# Table S6 — Results F: trophic-mode panel (scripts 06, 07)
 
-This is the Table S_panel. Results F and Figure S7 come from here, and these values can be
-read off it directly instead of citing separate tables:
+**S6a. One row per panel feature (KO or Pfam domain).** Mode counts, habitat classes,
+subcategory counts and breadth in Results F can all be counted off this sheet.
+`cliffs_delta_vent` (Figure S7) is reported only for KOs in the ranked vent-associated
+set (`in_ranked_set`) and is descriptive. `vent_only_lineages` (new) names the lineages in
+which the feature was detected only at vents, so this sheet also answers S6c.
 
-* **Mode counts** (261 heterotrophy, 57 symbiosis, ...): count rows by `mode`. A feature
-  with two modes (for example "Heterotrophy/phagotrophy | Symbiosis") counts in both.
-* **Habitat classes** (97 shared, 115 non-vent-associated, SecY vent-skewed): count by
-  `habitat_class`.
-* **Subcategory counts** (digestive hydrolases, 42 of 56 shared): count by `subcategory`.
-* **Breadth** (tubulin in 28 lineages): `n_lineages_present`, the number of lineages where
-  the feature is called present across all samples, as in Figure 5.
-* **Cliff's δ** (Figure S7): `cliffs_delta_vent`, reported only for KOs in the ranked
-  vent-associated set (`in_ranked_set`). It is descriptive: 07 applies no permutation threshold.
+```{r s6}
+s6c <- read_out("06_panel_taxon_presence") |>
+  filter(presence == "vent_only") |>
+  transmute(group = cur_group, lineage = taxon, feature_id, gene, mode = category, subcategory,
+            n_vent_samples_detected = n_det_vent)
 
-```{r s8}
-s8 <- read_out("06_panel_habitat") |>
+s6a <- read_out("06_panel_habitat") |>
   left_join(read_out("06_panel_feature_taxon_breadth") |>
               select(feature_id, n_lineages_present = n_taxa_all,
                      n_lineages_detected_any = n_taxa_any_det, n_groups_present = n_groups_all),
@@ -369,51 +377,40 @@ s8 <- read_out("06_panel_habitat") |>
   left_join(read_out("07_panel_ko_delta") |>
               select(feature_id, delta_vent, in_ranked_universe),
             by = "feature_id") |>
+  left_join(s6c |> distinct(feature_id, lineage) |>
+              summarise(vent_only_lineages = str_flatten(sort(lineage), "; "), .by = feature_id),
+            by = "feature_id") |>
   transmute(feature_id, match_type, gene = gene_disp, mode = category,
             primary_mode = primary_category, subcategory,
             habitat_class, n_vent_samples_detected = n_det_vent,
             n_nonvent_samples_detected = n_det_nonvent,
             n_lineages_present, n_lineages_detected_any, n_groups_present,
+            vent_only_lineages = replace_na(vent_only_lineages, ""),
             in_ranked_set = replace_na(in_ranked_universe, FALSE),
-            # delta only where the KO is in the ranked universe (see 07: outside it, delta > 0
-            # can be an rCLR zero artefact)
+            # delta only inside the ranked universe (outside it, delta > 0 can be an rCLR
+            # zero artefact; see 07)
             cliffs_delta_vent = if_else(in_ranked_set, delta_vent, NA_real_)) |>
   arrange(primary_mode, subcategory, gene)
-s8
-```
 
-# Table S9: trophic-mode panel by lineage (script 06)
-
-* **S9a.** For each lineage and mode, the number of panel features present only at non-vent
-  sites, in both habitats, or only at vents (Figure 5; Results F lineage counts).
-* **S9b.** The vent-only lineage × feature pairs (10 pairs; CTS-CP and CTSB share K01363, so
-  they appear as two rows) and whether each is visible in the main or supplementary Figure 5.
-* **S9c.** Per sample: the number of panel features detected and their share of all KOs
-  detected in that sample (the 11.4% vs. 6.1% in Results F).
-
-```{r s9}
-s9a <- read_out("06_panel_taxon_mode_summary") |>
+# S6b. Per lineage and mode: panel features present only at non-vent sites, in both, or
+# only at vents (Figure 5)
+s6b <- read_out("06_panel_taxon_mode_summary") |>
   transmute(group = cur_group, lineage = taxon, mode = category,
             n_nonvent_only = nonvent_only, n_both = both, n_vent_only = vent_only,
             n_features = n_features) |>
   arrange(mode, desc(n_features))
 
-s9b <- read_out("06_panel_taxon_presence") |>
-  filter(presence == "vent_only") |>
-  transmute(group = cur_group, lineage = taxon, feature_id, gene, mode = category, subcategory,
-            n_vent_samples_detected = n_det_vent)
-
-s9c <- read_out("06_panel_unit_summary") |>
+# S6d. Per sample: panel features detected and their share of all KOs detected
+s6d <- read_out("06_panel_unit_summary") |>
   transmute(sample = unit, habitat = vent_bin, field, mode = category,
             n_panel_features_detected = n_panel_detected, n_KOs_detected = n_ko_detected,
             panel_share_of_detected_KOs = frac_of_detected_kos)
-s9b
+s6a
 ```
 
-# Data S1: all habitat-associated lineage-resolved KOs (script 05b)
+# Data S1 — Results E: all habitat-associated lineage-resolved KOs (script 05b)
 
-This is too long for a numbered table: it has one row per lineage × KO, with habitat class,
-detection counts and TPM. It is written as a plain CSV.
+One row per lineage × KO, too long for a numbered table; written as a plain CSV.
 
 ```{r data-s1}
 data_s1 <- pairs |>
@@ -426,73 +423,97 @@ data_s1 <- pairs |>
 
 # Write
 
-A `README` sheet lists every sheet with a one-line description and its source tables, so
-the workbook explains itself without this script.
+One workbook per Results section. Each `README` lists its sheets with what they hold,
+the Results sentence that uses them, the figure that already shows them (if any) and
+their sources. These README rows are the guide for culling (`DROP` above).
 
 ```{r write}
-sheets <- list(S3a = s3a, S3b = s3b, S4 = s4, S5 = s5, S5_ko_classes = s5_ko_classes,
-               S6a = s6a, S6b = s6b, S7a = s7a, S7b = s7b, S7c = s7c,
-               S8 = s8, S9a = s9a, S9b = s9b, S9c = s9c)
+parts <- c(list(S2a = s2a, S2b = s2b), s3a_e, list(S3f = s3f),
+           list(S4a = s4a, S4b = s4b),
+           list(S5a = s5a, S5b = s5b, S5c = s5c, S5d = s5d, S5e = s5e),
+           list(S6a = s6a, S6b = s6b, S6c = s6c, S6d = s6d))
 
 readme <- tribble(
-  ~sheet, ~description, ~source,
-  "S3a", "PERMANOVA R2 and resolved share of expression per taxonomic rank", "02_grain_curve; 02_resolution_by_depth",
-  "S3b", "Mean share of expression per group and class lineage, vent vs. non-vent", "03_taxa_vent_vs_nonvent_group; 03_taxa_vent_vs_nonvent_L4",
-  "S4", "Community-level tests: PERMANOVA, PERMDISP, Delta R2, Procrustes, envfit, dbRDA", "04_* (see source_table column)",
-  "S5", "KEGG level-B categories: Cliff's delta, mean share, Fisher enrichment by KO class", "05_composition_kegg; 05_kegg_by_habitat; 05_class_kegg_enrichment",
-  "S5_ko_classes", "Number of KOs per habitat class (Figure 3B)", "05_ko_habitat_class",
-  "S6a", "Lineages: KOs per habitat class, vent-only and non-vent-only expression shares, taxon delta", "05b_lineage_repertoire; 05b_taxon_ko_habitat; 05_composition_taxon",
-  "S6b", "Carriers of vent-only and non-vent-only lineage-resolved KOs", "05b_carrier_summary",
-  "S7a", "Vent-only lineage-resolved KOs across depth schemes and occupancy rules", "08_lineage_headline_sweep",
-  "S7b", "Vent-only lineage-resolved KOs leaving out one vent field", "08_field_drop_lineage",
-  "S7c", "Median sequencing depth and KOs detected per depth scheme", "08_depth_matched_depths",
-  "S8", "Trophic-mode panel: one row per feature, habitat class, breadth, Cliff's delta", "06_panel_habitat; 06_panel_feature_taxon_breadth; 07_panel_ko_delta",
-  "S9a", "Panel features per lineage and mode by where present", "06_panel_taxon_mode_summary",
-  "S9b", "Vent-only lineage x feature pairs", "06_panel_taxon_presence",
-  "S9c", "Panel features per sample and share of detected KOs", "06_panel_unit_summary"
+  ~sheet, ~contents, ~results_use, ~on_figure, ~source,
+  "S2a", "PERMANOVA R2 and resolved share of expression per taxonomic rank", "B: rank 4 chosen (R2 0.125-0.131; 82% resolved at rank 4)", "Figure S2", "02_grain_curve; 02_resolution_by_depth",
+  "S2b", "Mean (SD) share of expression per group and class lineage, vent vs. non-vent", "B: dinoflagellate, Excavata, ciliate, Parablepharismea shares", "Figure 1 (composition bars)", "03_taxa_vent_vs_nonvent_group; 03_taxa_vent_vs_nonvent_L4",
+  "S3a", "PERMANOVA and PERMDISP, habitat and vent field", "C: habitat R2 0.124 / 0.120; field n.s.; PERMDISP p = 0.31", "none", "04_env_effects",
+  "S3b", "Delta R2 (taxonomy - function), jackknife CI", "C: Delta R2 = 0.004, CI spans 0", "Figure S3A", "04_delta_r2",
+  "S3c", "Procrustes r, 2-4 axes: all, vents only, habitat removed", "C: r = 0.63-0.67; 0.60-0.82; 0.48-0.73", "Figure S3B", "04_procrustes_habitat_check",
+  "S3d", "envfit on vent PCoA", "C: temperature r2 = 0.50 / 0.46", "Figure 2 (arrows: r2, significance by line type)", "04_q1_pcoa_envfit",
+  "S3e", "dbRDA: full model, single variables (alone, given field), imputation check", "C: adj. R2 0.085 / 0.042; temperature, pH, Mg given field", "none", "04_q1_dbrda_summary; 04_q1_dbrda_per_variable; 04_q1_imputation_sensitivity",
+  "S3f", "COG and KEGG category x variable Spearman scan", "C: 1 of 72 COG tests significant (COG E vs. temperature)", "Figure S4 (top hit only)", "04_cog_category_gradient; 04_kegg_category_gradient",
+  "S4a", "KEGG level-B categories: Cliff's delta, mean share, Fisher enrichment by KO class", "D: translation delta = 0.85; 22.2% vs. 14.2%; shared KOs over-represented", "Figure 3A-B", "05_composition_kegg; 05_kegg_by_habitat; 05_class_kegg_enrichment",
+  "S4b", "Community-level KOs per habitat class", "D: vent-only, vent-skewed, shared, non-vent counts", "Figure 3B", "05_ko_habitat_class",
+  "S5a", "Lineages: lineage-resolved KOs per habitat class, expression shares, taxon delta", "E: Anaeramoeba, Parablepharismea, Metamonada shares; metamonad share of vent-only expression", "Figure 4A-C", "05b_lineage_repertoire; 05b_taxon_ko_habitat; 05_composition_taxon",
+  "S5b", "Carriers of vent-only and non-vent-only lineage-resolved KOs", "E: share on lineages present in both habitats", "Figure 4B-C", "05b_carrier_summary",
+  "S5c", "Vent-only lineage-resolved KOs across depth schemes and occupancy rules", "E / Text S1: carrier share 92-96%", "none", "08_lineage_headline_sweep",
+  "S5d", "Vent-only lineage-resolved KOs leaving out one vent field", "E / Text S1: field-drop", "none", "08_field_drop_lineage",
+  "S5e", "Median sequencing depth and KOs detected per depth scheme", "Text S1 only", "none", "08_depth_matched_depths",
+  "S6a", "Panel features: mode, subcategory, habitat class, breadth, vent-only lineages, Cliff's delta", "F: 320 features; 97 shared; SecY; tubulin breadth; Figure S7 deltas", "Figure 5 (tiles), Figure S7 (delta)", "06_panel_habitat; 06_panel_feature_taxon_breadth; 06_panel_taxon_presence; 07_panel_ko_delta",
+  "S6b", "Panel features per lineage and mode by where present", "F: Dinophyceae 151 / 38; Euglenozoa 130 / 27; Lobosa, Prostomatea", "Figure 5 (tile counts)", "06_panel_taxon_mode_summary",
+  "S6c", "Vent-only lineage x feature pairs", "F: 10 vent-only pairs, half ciliate", "partly Figure 5; also in S6a vent_only_lineages", "06_panel_taxon_presence",
+  "S6d", "Panel features per sample and share of detected KOs", "F: median 11.4% vs. 6.1%", "none", "06_panel_unit_summary"
 ) |>
-  # one date for the workbook: the newest input table, so a reader can see how current it is
-  mutate(newest_input_written = max(input_dates$written))
-stopifnot(setequal(readme$sheet, names(sheets)))   # README covers every sheet, no extras
+  mutate(table = str_extract(sheet, "^S[0-9]+"),
+         newest_input_written = max(input_dates$written))
+stopifnot(setequal(readme$sheet, names(parts)))   # README covers every part, no extras
 
-writexl::write_xlsx(c(list(README = readme), sheets),
-                    file.path(OUT_DIR, "Supplementary_Tables_S3-S9.xlsx"))
-iwalk(sheets, \(df, nm) write_csv(df, file.path(OUT_DIR, glue("Table_{nm}.csv"))))
+keep <- setdiff(names(parts), DROP)
+readme_keep <- filter(readme, sheet %in% keep)
+
+# one workbook per table (S2 ... S6), each with its own README
+readme_keep |>
+  split(~table) |>
+  iwalk(\(rd, tbl) {
+    writexl::write_xlsx(c(list(README = select(rd, -table)), parts[rd$sheet]),
+                        file.path(OUT_DIR, glue("Table_{tbl}.xlsx")))
+  })
+iwalk(parts[keep], \(df, nm) write_csv(df, file.path(OUT_DIR, glue("Table_{nm}.csv"))))
 write_csv(data_s1, file.path(OUT_DIR, "Data_S1_lineage_resolved_KOs.csv"))
-message(glue("Wrote {length(sheets)} sheets + README to {OUT_DIR}/Supplementary_Tables_S3-S9.xlsx"))
+message(glue("Wrote {n_distinct(readme_keep$table)} workbooks ({length(keep)} parts) to {OUT_DIR}"))
+if (length(DROP)) message(glue("Left out: {str_flatten(DROP, ', ')}"))
 ```
+
+Files from the 11-22 layout (`Supplementary_Tables_S3-S9.xlsx`, `Table_S7a.csv`, …) are not
+overwritten by this version and should be moved to `_to_delete/` after the first render.
 
 # QC
 
-These checks reproduce the values the Results text cites from each table. If one fails, an
-upstream table has changed, and the text needs re-checking against it.
+These checks reproduce values the Results text cites. **The expected values below are
+the pre-2026-11-23 numbers** (Results v5). Under the 2026-11-23 habitat rule several will
+change (for example 31 → 84 vent-only KOs), so update each one from the re-rendered 05,
+05b, 06 and 08 tables and from the revised Results text, not the other way round.
 
 ```{r qc}
 near2 <- \(x, y, tol = 0.002) isTRUE(abs(x - y) < tol)
 stopifnot(
-  # S3: rank 4 resolves 82% of expression; 231 taxa after the prevalence filter
-  near2(s3a$resolved_share_tpm[s3a$rank == 4][1], 0.82, 0.01),
-  any(s3a$n_taxa == 231 & s3a$rank == 4),
-  # S4: habitat PERMANOVA R2 = 0.124 (taxonomy) and 0.120 (function)
-  near2(s4$value[s4$test == "PERMANOVA" & s4$matrix == "taxonomy" & s4$factor == "Vent vs. non-vent"], 0.124),
-  near2(s4$value[s4$test == "PERMANOVA" & s4$matrix == "function" & s4$factor == "Vent vs. non-vent"], 0.120),
-  # S5: translation is the only significant category (delta = 0.85)
-  sum(s5$significant) == 1, s5$kegg_level_B[s5$significant] == "Translation",
-  # S5 footnote: 31 vent-only and 814 shared KOs
-  s5_ko_classes$n_KOs[s5_ko_classes$habitat_class == "vent_only"] == 31,
-  s5_ko_classes$n_KOs[s5_ko_classes$habitat_class == "shared"] == 814,
-  # S6: 59 lineages with >= 15 KOs; vent-only expression shares sum to 1
-  sum(!s6a$below_15_KOs) == 59,
-  near2(sum(s6a$share_of_vent_only_expr), 1, 1e-6),
-  near2(sum(s6a$share_of_nonvent_only_expr), 1, 1e-6),
-  # S6b: 97 of 103 vent-only lineage-resolved KOs on lineages present in both habitats
-  s6b$n_KOs[str_detect(s6b$panel, "^Vent-only") & s6b$lineage_habitat == "shared"] == 97,
-  # S8: one row per feature (320), 97 shared heterotrophy features, SecY vent-skewed
-  nrow(s8) == 320, !anyDuplicated(s8$feature_id),
-  sum(s8$primary_mode == "Heterotrophy/phagotrophy" & s8$habitat_class == "shared") == 97,
-  s8$habitat_class[s8$feature_id == "K03076"] == "vent_skewed",
-  sum(s8$in_ranked_set) == 110,
-  # S9b: 10 distinct vent-only lineage x feature pairs
-  nrow(distinct(s9b, lineage, feature_id)) == 10
+  # S2a: rank 4 resolves 82% of expression; 231 taxa after the prevalence filter
+  near2(s2a$resolved_share_tpm[s2a$rank == 4][1], 0.82, 0.01),
+  any(s2a$n_taxa == 231 & s2a$rank == 4),
+  # S3a: habitat PERMANOVA R2 = 0.124 (taxonomy) and 0.120 (function)
+  near2(s3a$value[s3a$test == "PERMANOVA" & s3a$matrix == "taxonomy" & s3a$factor == "Vent vs. non-vent"], 0.124),
+  near2(s3a$value[s3a$test == "PERMANOVA" & s3a$matrix == "function" & s3a$factor == "Vent vs. non-vent"], 0.120),
+  # S3f: 1 significant COG test, COG E vs. temperature
+  sum(s3f$significant[s3f$annotation == "COG"]) == 1,
+  # S4a: translation is the only significant category (delta = 0.85)
+  sum(s4a$significant) == 1, s4a$kegg_level_B[s4a$significant] == "Translation",
+  # S4b: vent-only and shared KO counts                      [UPDATE after 11-23 re-render]
+  s4b$n_KOs[s4b$habitat_class == "vent_only"] == 31,
+  s4b$n_KOs[s4b$habitat_class == "shared"] == 814,
+  # S5a: 59 lineages with >= 15 KOs; expression shares sum to 1  [59: UPDATE]
+  sum(!s5a$below_15_KOs) == 59,
+  near2(sum(s5a$share_of_vent_only_expr), 1, 1e-6),
+  near2(sum(s5a$share_of_nonvent_only_expr), 1, 1e-6),
+  # S5b: 97 of 103 vent-only lineage-resolved KOs on lineages in both habitats  [UPDATE]
+  s5b$n_KOs[str_detect(s5b$panel, "^Vent-only") & s5b$lineage_habitat == "shared"] == 97,
+  # S6a: one row per feature (320), 97 shared heterotrophy features, SecY vent-skewed
+  nrow(s6a) == 320, !anyDuplicated(s6a$feature_id),
+  sum(s6a$primary_mode == "Heterotrophy/phagotrophy" & s6a$habitat_class == "shared") == 97,
+  s6a$habitat_class[s6a$feature_id == "K03076"] == "vent_skewed",
+  sum(s6a$in_ranked_set) == 110,
+  # S6c: 10 distinct vent-only lineage x feature pairs, all named in S6a  [UPDATE]
+  nrow(distinct(s6c, lineage, feature_id)) == 10,
+  all(s6c$feature_id %in% s6a$feature_id[s6a$vent_only_lineages != ""])
 )
 ```

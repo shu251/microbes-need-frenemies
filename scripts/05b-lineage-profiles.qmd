@@ -224,6 +224,64 @@ fig_repertoire_low
 
 > As in the figure above, for class-level taxa with fewer than 50 habitat-associated KOs that carry at least 5 vent-only or vent-skewed KOs. Small repertoires make these fractions coarse: with 15 KOs, one KO moves a bar by about 7 percentage points.
 
+## Repertoire of each group (cur_group)
+
+```{r fig-repertoire-group}
+#| fig-width: 7
+#| fig-height: 4.5
+#| message: true
+# >SKH: 2026-11-28 the repertoire figure at the cur_group level. Expression of all
+# lineages in a group is pooled for each KO, then the same detection and occupancy
+# rule as the lineage pairs is applied to group x KO pairs.
+group_ue <- unit_expression(paired, c("cur_group", "ko_id"),
+                            min_tpm = MIN_TPM, min_per_million = MIN_PER_MILLION)
+group_keep <- group_ue |> filter(detected) |> distinct(cur_group, ko_id)
+group_ue <- group_ue |> semi_join(group_keep, by = c("cur_group", "ko_id"))
+group_hab <- habitat_occupancy(group_ue, units, c("cur_group", "ko_id"), MIN_UNITS, VENTONLY_TOLERATED)
+
+n_lineages <- tax_key |> count(cur_group, name = "n_lineages")
+
+repertoire_group <- group_hab |>
+  filter(habitat_class != "below_filter") |>
+  mutate(habitat_class = factor(habitat_class, levels = class_levels)) |>
+  count(cur_group, habitat_class, .drop = FALSE) |>
+  pivot_wider(names_from = habitat_class, values_from = n, values_fill = 0) |>
+  mutate(n_ko = rowSums(pick(all_of(class_levels)))) |>
+  filter(n_ko > 0) |>
+  left_join(n_lineages, by = "cur_group") |>
+  mutate(across(all_of(class_levels), \(x) x / n_ko, .names = "frac_{.col}")) |>
+  arrange(desc(n_ko))
+
+repertoire_group |>
+  select(cur_group, n_lineages, n_ko, all_of(class_levels)) |>
+  print(n = Inf)
+
+group_long <- repertoire_group |>
+  mutate(group_lab = glue("{cur_group} ({n_lineages})")) |>
+  select(group_lab, n_ko, all_of(class_levels)) |>
+  pivot_longer(all_of(class_levels), names_to = "pair_class", values_to = "n") |>
+  mutate(pair_class = factor(pair_class, levels = class_levels),
+         frac = n / n_ko,
+         group_lab = fct_reorder(group_lab, n_ko))
+
+fig_repertoire_group <- ggplot(group_long, aes(frac, group_lab, fill = pair_class)) +
+  geom_col(width = 0.8) +
+  geom_text(data = distinct(group_long, group_lab, n_ko),
+            aes(x = 1.01, y = group_lab, label = n_ko), inherit.aes = FALSE,
+            hjust = 0, size = 2.4) +
+  scale_fill_manual(values = class_pal, labels = class_lab, name = NULL) +
+  scale_x_continuous(labels = scales::percent, expand = expansion(mult = c(0, 0.08))) +
+  labs(x = "Share of the group's habitat-associated KOs", y = NULL) +
+  theme_minimal(base_size = 9) +
+  theme(panel.grid.major.y = element_blank(), legend.position = "top",
+        axis.text.y = element_text(color = "black"),
+        axis.text.x = element_text(color = "black"))
+fig_repertoire_group
+# ggsave("figures/05b-repertoire-group.svg", fig_repertoire_group, width = 7, height = 4.5)
+```
+
+> As in the lineage figure, but for each group (cur_group). Expression of all lineages in a group is pooled per KO before the occupancy rule is applied. Number of lineages in each group in parentheses; number of habitat-associated KOs on the right.
+
 ### Figure S5
 
 Combined
