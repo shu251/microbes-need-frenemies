@@ -12,8 +12,9 @@ These analyses are **not in the Nov 30 manuscript**. They are kept, not deleted,
 | C. Excavata energy-metabolism KOs by site | ALT_05e | supplementary |
 | D. Leading lineages and their KEGG level-B profiles | ALT_05 `leaders`, `kegg-leaders`, `fig-leader-kegg`, dumbbell | supplementary (Sarah wants it, 2026-12-07) |
 | E. Low-repertoire lineages with vent functions | ALT_05b `fig-repertoire-low` | supplementary (Sarah wants it, 2026-12-07); companion to Fig S5 |
+| F. Leave-one-field-out check | old 08 `field-drop` | supplementary (Sarah, 2026-12-07); the 05 null covers depth and threshold |
 
-Not ported (still in `scripts-archive/`, port on request): ALT_05b group-level repertoire and group x level-B figures.
+Cut (Sarah, 2026-12-07): ALT_05b group-level repertoire and group x level-B figures; old 05 rarefied agreement and old 08 depth/threshold sweeps (the 05 null replaces them).
 
 Habitat grouping: A, B and D are community-level, so plume is grouped with background as **non-vent** (Sarah, 2026-12-07). C and E use the 05 occurrence classes (vent / plume / shared / background).
 
@@ -422,6 +423,43 @@ fig_low
 ggsave("figures/06x_low_repertoire.svg", fig_low, width = 6, height = 5)
 ```
 
+# F. Leave-one-field-out check
+
+Replaces the field-drop part of the old 08 sweeps (Sarah, 2026-12-07: depth and threshold are covered by the 05 null; field-drop is not). Each vent field is left out in turn and the taxon-specific functions are re-classed on the remaining units with the same >= 1-unit rule. Reported per run: class counts, the vent class's share of all detected functions, and the KEGG level-B Fisher result for Translation and Energy metabolism in the vent class (same universe and test as Fig 3B in 06).
+
+```{r field-drop}
+#| message: true
+BY <- c("cur_L4", "ko_id")
+ue_all <- unit_expression(paired, BY)   # unit totals use the full table, so dropping a field does not change them
+runs <- c(list(none = NULL), set_names(as.list(sort(unique(units$field))), sort(unique(units$field))))
+
+field_drop <- imap(runs, \(fld, nm) {
+  u  <- filter(units, !field %in% fld) |> select(unit, vent_bin, habitat3, field)
+  pc <- habitat_presence(filter(ue_all, unit %in% u$unit), u, BY) |> filter(class != "not_detected")
+  cat_tab <- pc |>
+    inner_join(select(brite_map, ko_id, description), by = "ko_id", relationship = "many-to-many") |>
+    mutate(feature = paste(cur_L4, ko_id, sep = "|"), in_set = class == "vent_only")
+  enr <- enrich_fisher(cat_tab, feature = "feature", category = "description") |>
+    filter(description %in% c("Translation", "Energy metabolism")) |>
+    select(description, log2_ratio, q)
+  tibble(field_left_out = nm,
+         n_vent_units = sum(u$habitat3 == "Vent"), n_units = nrow(u),
+         n_detected = nrow(pc),
+         vent = sum(pc$class == "vent_only"), plume = sum(pc$class == "plume_only"),
+         shared = sum(pc$class == "shared"), background = sum(pc$class == "background_only")) |>
+    mutate(frac_vent = vent / n_detected) |>
+    bind_cols(pivot_wider(enr, names_from = description, values_from = c(log2_ratio, q),
+                          names_glue = "{.value}_{description}") |>
+                rename_with(\(x) str_replace_all(x, " ", "_")))
+}) |> list_rbind()
+
+# the no-drop run must reproduce 05
+stopifnot(field_drop$vent[field_drop$field_left_out == "none"] == sum(pair_class$class == "vent_only"))
+field_drop |> mutate(across(where(is.double), \(x) signif(x, 3)))
+```
+
+> Read: if the vent-class share and the Translation / Energy over-representation hold when any one field is left out, the vent signal is not driven by a single field. Vent counts fall when a field is dropped simply because fewer vent units remain.
+
 # Save
 
 ```{r save}
@@ -431,6 +469,7 @@ write_csv(exc_table, "output-tables/06x_excavata_energy_kos.csv")
 write_csv(dominance, "output-tables/06x_dominance.csv")
 write_csv(leader_kegg, "output-tables/06x_leader_kegg_profiles.csv")
 write_csv(low, "output-tables/06x_low_repertoire.csv")
+write_csv(field_drop, "output-tables/06x_field_drop.csv")
 ```
 
 ```{r session-info}

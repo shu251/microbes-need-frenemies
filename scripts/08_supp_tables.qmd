@@ -24,7 +24,7 @@ section**. No new statistics: every value is read from a CSV an earlier script w
 | Results section | Figure | Table | Parts | Built from |
 |---|---|---|---|---|
 | B. Metatranscriptome overview | 1, S1, S2 | **Table S2** | a rank choice; b composition | 02, 03 |
-| C. Taxonomic and functional structure | 2, S3, S4 | **Table S3** | a PERMANOVA + PERMDISP; b ΔR²; c Procrustes; d envfit; e dbRDA; f category gradients; g composition PERMANOVA; h group and lineage Cliff's delta | 04 |
+| C. Taxonomic and functional structure | 2, S3 | **Table S3** | a PERMANOVA + PERMDISP; b ΔR²; c Procrustes; d envfit; e dbRDA; g composition PERMANOVA; h group and lineage Cliff's delta (no f: category scan moved to extras/04x) | 04 |
 | D. Vent vs. non-vent functions | 3 | **Table S4** | a KEGG level-B categories; b taxon-specific functions per occurrence class | 03, 05, 06 |
 | E. Lineages expressing vent functions | 4 | **Table S5** | a lineages; b carriers; c null model; d prokaryote-origin evidence | 05, 06 |
 | F. Trophic-mode panel | 5, S7 | **Table S6** | a panel genes; b panel vs. all functions; c expression by habitat; d per sample; e experimentally tested genes | 07, 07x |
@@ -74,7 +74,6 @@ inputs <- c("02_grain_curve", "02_resolution_by_depth",
             "03_composition_kegg", "03_kegg_by_habitat",
             "04_env_effects", "04_delta_r2", "04_procrustes_habitat_check", "04_q1_pcoa_envfit",
             "04_q1_dbrda_summary", "04_q1_dbrda_per_variable", "04_q1_imputation_sensitivity",
-            "04_cog_category_gradient", "04_kegg_category_gradient",
             "04_composition_permanova", "04_composition_group", "04_composition_taxon",
             "05_pair_class", "05_null_counts",
             "06_class_kegg_enrichment", "06_lineage_classes", "06_carriers", "06_prok_origin_by_class",
@@ -170,15 +169,7 @@ s3e <- bind_rows(
 s3a_e <- list(S3a = s3a, S3b = s3b, S3c = s3c, S3d = s3d, S3e = s3e) |>
   map(\(df) mutate(df, across(c(factor, subset), as.character)))
 
-# S3f. Category x environmental variable Spearman scan (vent units), BH within family
-s3f <- bind_rows(
-  read_out("04_cog_category_gradient") |>
-    transmute(annotation = "COG", category = cog, description, variable,
-              rho, p_perm, q_bh, significant, n_kos, pct_tpm),
-  read_out("04_kegg_category_gradient") |>
-    transmute(annotation = "KEGG level B", category = as.character(kegg), description, variable,
-              rho, p_perm, q_bh, significant, n_kos, pct_tpm)) |>
-  arrange(q_bh)
+# (S3f, the COG/KEGG category x environment scan, moved to extras/04x on 2026-12-07; not in the paper)
 
 # S3g. Taxon composition PERMANOVA (rCLR Euclidean), vent vs. non-vent, group and class level
 s3g <- read_out("04_composition_permanova") |>
@@ -357,7 +348,7 @@ data_s1 <- pair_class |>
 # Write
 
 ```{r write}
-parts <- c(list(S2a = s2a, S2b = s2b), s3a_e, list(S3f = s3f, S3g = s3g, S3h = s3h),
+parts <- c(list(S2a = s2a, S2b = s2b), s3a_e, list(S3g = s3g, S3h = s3h),
            list(S4a = s4a, S4b = s4b),
            list(S5a = s5a, S5b = s5b, S5c = s5c, S5d = s5d),
            list(S6a = s6a, S6b = s6b, S6c = s6c, S6d = s6d, S6e = s6e))
@@ -371,7 +362,6 @@ readme <- tribble(
   "S3c", "Procrustes r, 2-4 axes: all, vents only, habitat removed", "Figure S3B", "04_procrustes_habitat_check",
   "S3d", "envfit on vent PCoA", "Figure 2 (arrows)", "04_q1_pcoa_envfit",
   "S3e", "dbRDA: full model, single variables, imputation check", "none", "04_q1_dbrda_summary; 04_q1_dbrda_per_variable; 04_q1_imputation_sensitivity",
-  "S3f", "COG and KEGG category x variable Spearman scan", "Figure S4 (top hit)", "04_cog_category_gradient; 04_kegg_category_gradient",
   "S3g", "Taxon composition PERMANOVA/PERMDISP (rCLR), group and class level", "none", "04_composition_permanova",
   "S3h", "Cliff's delta vent vs. non-vent per group and class-level lineage", "04 supplementary figures", "04_composition_group; 04_composition_taxon",
   "S4a", "KEGG level-B: Cliff's delta, mean share, Fisher enrichment by occurrence class", "Figure 3A-B", "03_composition_kegg; 03_kegg_by_habitat; 06_class_kegg_enrichment",
@@ -412,8 +402,6 @@ stopifnot(
   # S3a: habitat PERMANOVA R2 0.124 (taxonomy), 0.120 (function)
   near2(s3a$value[s3a$test == "PERMANOVA" & s3a$matrix == "taxonomy" & s3a$factor == "Vent vs. non-vent"], 0.124),
   near2(s3a$value[s3a$test == "PERMANOVA" & s3a$matrix == "function" & s3a$factor == "Vent vs. non-vent"], 0.120),
-  # S3f: 1 significant COG test
-  sum(s3f$significant[s3f$annotation == "COG"]) == 1,
   # S4a: translation only significant category, delta 0.85
   sum(s4a$significant) == 1, s4a$kegg_level_B[s4a$significant] == "Translation",
   near2(s4a$cliffs_delta[s4a$significant], 0.846, 0.001),

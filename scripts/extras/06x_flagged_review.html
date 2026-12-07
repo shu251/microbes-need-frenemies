@@ -146,9 +146,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>ALT_05b <code>fig-repertoire-low</code></td>
 <td>supplementary (Sarah wants it, 2026-12-07); companion to Fig S5</td>
 </tr>
+<tr class="even">
+<td>F. Leave-one-field-out check</td>
+<td>old 08 <code>field-drop</code></td>
+<td>supplementary (Sarah, 2026-12-07); the 05 null covers depth and threshold</td>
+</tr>
 </tbody>
 </table>
-<p>Not ported (still in <code>scripts-archive/</code>, port on request): ALT_05b group-level repertoire and group x level-B figures.</p>
+<p>Cut (Sarah, 2026-12-07): ALT_05b group-level repertoire and group x level-B figures; old 05 rarefied agreement and old 08 depth/threshold sweeps (the 05 null replaces them).</p>
 <p>Habitat grouping: A, B and D are community-level, so plume is grouped with background as <strong>non-vent</strong> (Sarah, 2026-12-07). C and E use the 05 occurrence classes (vent / plume / shared / background).</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="fu">Find</span>(file.exists, <span class="fu">c</span>(<span class="st">"_setup.R"</span>, <span class="st">"../_setup.R"</span>, <span class="st">"scripts/_setup.R"</span>)))  <span class="co"># works from root, scripts/ or scripts/extras/</span></span>
@@ -736,18 +741,67 @@ Figure&nbsp;7
 </div>
 </div>
 </section>
+<section id="f.-leave-one-field-out-check" class="level1">
+<h1>F. Leave-one-field-out check</h1>
+<p>Replaces the field-drop part of the old 08 sweeps (Sarah, 2026-12-07: depth and threshold are covered by the 05 null; field-drop is not). Each vent field is left out in turn and the taxon-specific functions are re-classed on the remaining units with the same &gt;= 1-unit rule. Reported per run: class counts, the vent class’s share of all detected functions, and the KEGG level-B Fisher result for Translation and Energy metabolism in the vent class (same universe and test as Fig 3B in 06).</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb34"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a>BY <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"cur_L4"</span>, <span class="st">"ko_id"</span>)</span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>ue_all <span class="ot">&lt;-</span> <span class="fu">unit_expression</span>(paired, BY)   <span class="co"># unit totals use the full table, so dropping a field does not change them</span></span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a>runs <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="fu">list</span>(<span class="at">none =</span> <span class="cn">NULL</span>), <span class="fu">set_names</span>(<span class="fu">as.list</span>(<span class="fu">sort</span>(<span class="fu">unique</span>(units<span class="sc">$</span>field))), <span class="fu">sort</span>(<span class="fu">unique</span>(units<span class="sc">$</span>field))))</span>
+<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a>field_drop <span class="ot">&lt;-</span> <span class="fu">imap</span>(runs, \(fld, nm) {</span>
+<span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a>  u  <span class="ot">&lt;-</span> <span class="fu">filter</span>(units, <span class="sc">!</span>field <span class="sc">%in%</span> fld) <span class="sc">|&gt;</span> <span class="fu">select</span>(unit, vent_bin, habitat3, field)</span>
+<span id="cb34-7"><a href="#cb34-7" aria-hidden="true" tabindex="-1"></a>  pc <span class="ot">&lt;-</span> <span class="fu">habitat_presence</span>(<span class="fu">filter</span>(ue_all, unit <span class="sc">%in%</span> u<span class="sc">$</span>unit), u, BY) <span class="sc">|&gt;</span> <span class="fu">filter</span>(class <span class="sc">!=</span> <span class="st">"not_detected"</span>)</span>
+<span id="cb34-8"><a href="#cb34-8" aria-hidden="true" tabindex="-1"></a>  cat_tab <span class="ot">&lt;-</span> pc <span class="sc">|&gt;</span></span>
+<span id="cb34-9"><a href="#cb34-9" aria-hidden="true" tabindex="-1"></a>    <span class="fu">inner_join</span>(<span class="fu">select</span>(brite_map, ko_id, description), <span class="at">by =</span> <span class="st">"ko_id"</span>, <span class="at">relationship =</span> <span class="st">"many-to-many"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb34-10"><a href="#cb34-10" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">feature =</span> <span class="fu">paste</span>(cur_L4, ko_id, <span class="at">sep =</span> <span class="st">"|"</span>), <span class="at">in_set =</span> class <span class="sc">==</span> <span class="st">"vent_only"</span>)</span>
+<span id="cb34-11"><a href="#cb34-11" aria-hidden="true" tabindex="-1"></a>  enr <span class="ot">&lt;-</span> <span class="fu">enrich_fisher</span>(cat_tab, <span class="at">feature =</span> <span class="st">"feature"</span>, <span class="at">category =</span> <span class="st">"description"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb34-12"><a href="#cb34-12" aria-hidden="true" tabindex="-1"></a>    <span class="fu">filter</span>(description <span class="sc">%in%</span> <span class="fu">c</span>(<span class="st">"Translation"</span>, <span class="st">"Energy metabolism"</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb34-13"><a href="#cb34-13" aria-hidden="true" tabindex="-1"></a>    <span class="fu">select</span>(description, log2_ratio, q)</span>
+<span id="cb34-14"><a href="#cb34-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tibble</span>(<span class="at">field_left_out =</span> nm,</span>
+<span id="cb34-15"><a href="#cb34-15" aria-hidden="true" tabindex="-1"></a>         <span class="at">n_vent_units =</span> <span class="fu">sum</span>(u<span class="sc">$</span>habitat3 <span class="sc">==</span> <span class="st">"Vent"</span>), <span class="at">n_units =</span> <span class="fu">nrow</span>(u),</span>
+<span id="cb34-16"><a href="#cb34-16" aria-hidden="true" tabindex="-1"></a>         <span class="at">n_detected =</span> <span class="fu">nrow</span>(pc),</span>
+<span id="cb34-17"><a href="#cb34-17" aria-hidden="true" tabindex="-1"></a>         <span class="at">vent =</span> <span class="fu">sum</span>(pc<span class="sc">$</span>class <span class="sc">==</span> <span class="st">"vent_only"</span>), <span class="at">plume =</span> <span class="fu">sum</span>(pc<span class="sc">$</span>class <span class="sc">==</span> <span class="st">"plume_only"</span>),</span>
+<span id="cb34-18"><a href="#cb34-18" aria-hidden="true" tabindex="-1"></a>         <span class="at">shared =</span> <span class="fu">sum</span>(pc<span class="sc">$</span>class <span class="sc">==</span> <span class="st">"shared"</span>), <span class="at">background =</span> <span class="fu">sum</span>(pc<span class="sc">$</span>class <span class="sc">==</span> <span class="st">"background_only"</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb34-19"><a href="#cb34-19" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">frac_vent =</span> vent <span class="sc">/</span> n_detected) <span class="sc">|&gt;</span></span>
+<span id="cb34-20"><a href="#cb34-20" aria-hidden="true" tabindex="-1"></a>    <span class="fu">bind_cols</span>(<span class="fu">pivot_wider</span>(enr, <span class="at">names_from =</span> description, <span class="at">values_from =</span> <span class="fu">c</span>(log2_ratio, q),</span>
+<span id="cb34-21"><a href="#cb34-21" aria-hidden="true" tabindex="-1"></a>                          <span class="at">names_glue =</span> <span class="st">"{.value}_{description}"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb34-22"><a href="#cb34-22" aria-hidden="true" tabindex="-1"></a>                <span class="fu">rename_with</span>(\(x) <span class="fu">str_replace_all</span>(x, <span class="st">" "</span>, <span class="st">"_"</span>)))</span>
+<span id="cb34-23"><a href="#cb34-23" aria-hidden="true" tabindex="-1"></a>}) <span class="sc">|&gt;</span> <span class="fu">list_rbind</span>()</span>
+<span id="cb34-24"><a href="#cb34-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-25"><a href="#cb34-25" aria-hidden="true" tabindex="-1"></a><span class="co"># the no-drop run must reproduce 05</span></span>
+<span id="cb34-26"><a href="#cb34-26" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(field_drop<span class="sc">$</span>vent[field_drop<span class="sc">$</span>field_left_out <span class="sc">==</span> <span class="st">"none"</span>] <span class="sc">==</span> <span class="fu">sum</span>(pair_class<span class="sc">$</span>class <span class="sc">==</span> <span class="st">"vent_only"</span>))</span>
+<span id="cb34-27"><a href="#cb34-27" aria-hidden="true" tabindex="-1"></a>field_drop <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="fu">across</span>(<span class="fu">where</span>(is.double), \(x) <span class="fu">signif</span>(x, <span class="dv">3</span>)))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 4 × 13
+  field_left_out n_vent_units n_units n_detected  vent plume shared background
+  &lt;chr&gt;                 &lt;int&gt;   &lt;int&gt;      &lt;int&gt; &lt;int&gt; &lt;int&gt;  &lt;int&gt;      &lt;int&gt;
+1 none                     13      19      31115  5176  5634   9146      11159
+2 Gorda Ridge               9      13      29176  4531  5158   8414      11073
+3 Piccard                  11      15      24589  4102  5783   5893       8811
+4 Von Damm                  6      10      18692  3525  2961   4909       7297
+# ℹ 5 more variables: frac_vent &lt;dbl&gt;, log2_ratio_Energy_metabolism &lt;dbl&gt;,
+#   log2_ratio_Translation &lt;dbl&gt;, q_Energy_metabolism &lt;dbl&gt;,
+#   q_Translation &lt;dbl&gt;</code></pre>
+</div>
+</div>
+<blockquote class="blockquote">
+<p>Read: if the vent-class share and the Translation / Energy over-representation hold when any one field is left out, the vent signal is not driven by a single field. Vent counts fall when a field is dropped simply because fewer vent units remain.</p>
+</blockquote>
+</section>
 <section id="save" class="level1">
 <h1>Save</h1>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb34"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(shift_decomp, <span class="st">"output-tables/06x_kegg_shift_decomposition.csv"</span>)</span>
-<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(turnover, <span class="st">"output-tables/06x_turnover.csv"</span>)</span>
-<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(exc_table, <span class="st">"output-tables/06x_excavata_energy_kos.csv"</span>)</span>
-<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(dominance, <span class="st">"output-tables/06x_dominance.csv"</span>)</span>
-<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(leader_kegg, <span class="st">"output-tables/06x_leader_kegg_profiles.csv"</span>)</span>
-<span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(low, <span class="st">"output-tables/06x_low_repertoire.csv"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb36"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(shift_decomp, <span class="st">"output-tables/06x_kegg_shift_decomposition.csv"</span>)</span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(turnover, <span class="st">"output-tables/06x_turnover.csv"</span>)</span>
+<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(exc_table, <span class="st">"output-tables/06x_excavata_energy_kos.csv"</span>)</span>
+<span id="cb36-4"><a href="#cb36-4" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(dominance, <span class="st">"output-tables/06x_dominance.csv"</span>)</span>
+<span id="cb36-5"><a href="#cb36-5" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(leader_kegg, <span class="st">"output-tables/06x_leader_kegg_profiles.csv"</span>)</span>
+<span id="cb36-6"><a href="#cb36-6" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(low, <span class="st">"output-tables/06x_low_repertoire.csv"</span>)</span>
+<span id="cb36-7"><a href="#cb36-7" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(field_drop, <span class="st">"output-tables/06x_field_drop.csv"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb35"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sessionInfo</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb37"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sessionInfo</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>R version 4.6.0 (2026-04-24)
 Platform: aarch64-apple-darwin23

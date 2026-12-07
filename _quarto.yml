@@ -3,16 +3,14 @@ project:
   output-dir: docs          # GitHub Pages: serve from /docs on main
   execute-dir: project      # every path in the qmds is project-root-relative
   render:                   # explicit list: ARCHIVE/, _to_delete/, .discard/ never render
-    - index.qmd
+    - index.qmd                 # 05-08 of the new chain are added as they are built (2026-12 overhaul)
     - scripts/01_metat-analysis-eukrhythmic.qmd
     - scripts/02_taxonomy_grain_ladder.qmd
     - scripts/03_metat-data-overview.qmd
     - scripts/04_taxonomy_vs_function.qmd
-    - scripts/05-vent-nonvent-signatures.qmd
-    - scripts/05b-lineage-profiles.qmd
-    - scripts/06-trophic-mode-panel.qmd
-    - scripts/06b-figure5-panel.qmd
-    - scripts/07-panel-on-ranking.qmd
+    - scripts/05_pairs.qmd
+    - scripts/06_vent_signature.qmd
+    - scripts/07_trophic_panel.qmd
 
 # ---------------------------------------------------------------------------
 # RENDER FROM THE PROJECT ROOT, NOT FILE BY FILE.
@@ -68,11 +66,9 @@ website:
       - section: "Analyses"
         contents:
           - scripts/04_taxonomy_vs_function.qmd
-          - scripts/05-vent-nonvent-signatures.qmd
-          - scripts/05b-lineage-profiles.qmd
-          - scripts/06-trophic-mode-panel.qmd
-          - scripts/06b-figure5-panel.qmd
-          - scripts/07-panel-on-ranking.qmd
+          - scripts/05_pairs.qmd
+          - scripts/06_vent_signature.qmd
+          - scripts/07_trophic_panel.qmd
   page-footer:
     left: "Hu Lab · Texas A&M University, Department of Oceanography"
     right: "Built with [Quarto](https://quarto.org)"

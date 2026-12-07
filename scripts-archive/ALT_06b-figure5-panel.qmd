@@ -1,0 +1,477 @@
+---
+title: "ALT (>= 1 unit) 06b — Figure 5: trophic-mode panel presence by lineage"
+author: "Hu Lab"
+date: last-modified
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    code-fold: show
+    df-print: paged
+---
+
+<!-- ALT version generated 2026-11-28 from 06b-figure5-panel.qmd: every occupancy threshold lowered to >= 1 unit (scripts/ALT_params.R); inputs/outputs under output-tables/ALT and figures/ALT. Logic unchanged. -->
+
+<!-- >SKH: 2026-11-16 standalone figure script. Reads 06 output tables only; changes nothing in 06. -->
+
+# Contents
+
+Figure 5 stacks two presence/absence panels that share **one taxon set in one column order**:
+
+* **5A** heterotrophy/phagotrophy features carried by at least 3 lineages (as `fig_pa_heterotrophy_split` in 06);
+* **5B** osmotrophy, symbiosis and parasitism features carried by at least 1 lineage (as `fig_pa_other`).
+
+The shared taxon set is the union of the taxa shown in either panel. A taxon with no features in a
+panel shows as white (absent) tiles: `06_panel_taxon_pa_matrix.csv` is a full taxon × feature
+cross join, so absence is an explicit row.
+
+Presence calls are the 06 rule (the 05 count rule, 2026-11-23): *present* = detected in ≥ 3 of 13
+vent or ≥ 3 of 6 non-vent samples, and ≥ 6 of 19 all samples (30%) for the all-samples call that
+selects Fig 5 rows; *below threshold* = detected in ≥ 1 sample but below that bar;
+*absent* = never detected. A feature in two trophic modes is drawn once, in its primary mode
+(the 06 `panel_plot` rule).
+
+Two alternative layouts follow the main figure:
+
+* **Alt 1, one tile per pair:** each taxon × feature tile gets a single colour for where it is
+  present (both habitats, vent only, non-vent only, detected below threshold, absent). Easier to
+  read than split triangles at journal size.
+* **Alt 2, subcategory roll-up:** rows are subcategories rather than features; each tile is the
+  number of features present, labelled "both / total". Much shorter figure; the feature-level
+  detail moves to a supplementary table.
+
+# Set up
+
+```{r setup}
+#| message: false
+#| warning: false
+source(if (file.exists("_setup.R")) "_setup.R" else "scripts/_setup.R")
+source(if (file.exists("ALT_params.R")) "ALT_params.R" else "scripts/ALT_params.R")  # ALT: >= 1 unit thresholds
+```
+
+```{r params}
+PA_MATRIX   <- "output-tables/ALT/ALT_06_panel_taxon_pa_matrix.csv"  # from 06 (taxon x feature, every pair)
+PANEL_TABLE <- "output-tables/ALT/ALT_06_panel_habitat.csv"         # from 06 (feature labels, primary mode)
+SETS_TABLE   <- "data/gene-lists/trophic_gene_sets.csv"      # scripts/00_build_gene_sets.R
+EXPERIMENTAL <- "data/gene-lists/protist_phagotrophy_experimental.csv"
+
+FIG5_A_MODES <- "Heterotrophy/phagotrophy"
+FIG5_B_MODES <- c("Osmotrophy", "Symbiosis", "Parasitism")
+FIG5_A_MIN_TAXA <- 3   # 5A: features present (all samples) in >= 3 lineages, as in 06
+FIG5_B_MIN_TAXA <- 1   # 5B: every feature present in >= 1 lineage, as in 06
+
+# Figure 4 lineages, printed in bold on the x-axis so the two figures read together
+FIG4_TAXA <- c("Anaeramoeba", "Metamonada (unres.)", "Parablepharismea", "Dysnectes",
+               "Spirotrichea", "Florideophyceae", "Euglenozoa")
+
+pa_states <- c(present = "Appeared (>= 1 unit)",
+               below_threshold = "Detected, below threshold",
+               absent = "Not detected")
+panel_pal <- list(vent    = c(present = "#b74a70", below_threshold = "#ecd0db", absent = "white"),
+                  nonvent = c(present = "#346D6E", below_threshold = "#cfe2e2", absent = "white"))
+```
+
+```{r load}
+#| message: true
+panel_features <- read_csv(PANEL_TABLE, show_col_types = FALSE) |>
+  select(feature_id, primary_category, subcategory, gene_disp, feature_lab, shared)
+
+taxon_pa_matrix <- read_csv(PA_MATRIX, show_col_types = FALSE) |>
+  select(cur_group, cur_L4, taxon, feature_id, vent, nonvent, all_samples) |>
+  inner_join(panel_features, by = "feature_id")
+stopifnot(!anyNA(taxon_pa_matrix$primary_category))
+
+grp <- unique(taxon_pa_matrix$cur_group)
+grp_levels <- c(intersect(SUPERGROUP_0_ordering, grp), setdiff(grp, SUPERGROUP_0_ordering))
+
+message(glue("{n_distinct(taxon_pa_matrix$cur_L4)} lineages x {n_distinct(taxon_pa_matrix$feature_id)} features"))
+```
+
+```{r labels}
+# y-axis labels: trailing * = protist experimental phagotrophy gene; bold KO id = Burns et al.
+# 2018 family; dagger = feature also in another trophic mode (same convention as 06)
+burns_ids <- read_csv(SETS_TABLE, show_col_types = FALSE) |>
+  filter(set_source == "burns2018") |> distinct(ko_id) |> pull(ko_id)
+experimental_ids <- read_csv(EXPERIMENTAL, show_col_types = FALSE) |>
+  select(ko_id, pfam_acc) |>
+  pivot_longer(everything(), values_to = "id") |>
+  separate_longer_delim(id, ";") |>
+  mutate(id = str_squish(id)) |>
+  filter(!is.na(id), id != "") |>
+  distinct(id) |> pull(id)
+
+feature_label_fun <- function(x) {
+  hit <- panel_features[match(x, panel_features$feature_lab), ]
+  lapply(seq_along(x), \(i) {
+    gene <- hit$gene_disp[i]; id <- hit$feature_id[i]
+    star <- paste0(if (id %in% experimental_ids) "*" else "",
+                   if (isTRUE(hit$shared[i])) "†" else "")
+    if (id %in% burns_ids) bquote(paste(.(gene), " (", bold(.(id)), ")", .(star)))
+    else                   bquote(paste(.(gene), " (", .(id), ")", .(star)))
+  }) |> as.expression()
+}
+taxon_label_fun <- function(x) {
+  lapply(x, \(t) if (t %in% FIG4_TAXA) bquote(bold(.(t))) else t) |> as.expression()
+}
+pa_caption <- paste("* protist phagotrophy experimental gene; bold KO id = Burns et al. 2018 family;",
+                    "† also in another trophic mode; bold lineage = discussed with Figure 4")
+```
+
+# Shared taxon set
+
+```{r helpers}
+# features of the given modes, filtered to those present (all samples) in >= min_taxa lineages
+pa_frame <- function(modes, min_taxa) {
+  df <- taxon_pa_matrix |> filter(primary_category %in% modes)
+  kept <- df |>
+    filter(all_samples == "present") |>
+    distinct(feature_id, cur_L4) |>
+    count(feature_id) |>
+    filter(n >= min_taxa)
+  df |> filter(feature_id %in% kept$feature_id)
+}
+
+# lineages a frame would show on its own: >= 1 feature present in vent, non-vent or all samples
+pa_shown_taxa <- function(df) {
+  df |>
+    filter(vent == "present" | nonvent == "present" | all_samples == "present") |>
+    distinct(cur_L4) |> pull()
+}
+
+# restrict to the shared taxa and set factor orders for plotting
+pa_prepare <- function(df, taxa, taxon_levels) {
+  feature_order <- df |>
+    summarise(n = sum(all_samples == "present"), .by = feature_lab) |>
+    arrange(n) |> pull(feature_lab)
+  df |>
+    filter(cur_L4 %in% taxa) |>
+    mutate(cur_group   = factor(cur_group, levels = grp_levels),
+           taxon       = factor(taxon, levels = taxon_levels),
+           feature_lab = factor(feature_lab, levels = feature_order),
+           mode        = str_wrap(primary_category, 12),
+           subcategory = str_wrap(subcategory, 18))
+}
+```
+
+```{r shared-taxa}
+#| message: true
+fig5_a_df <- pa_frame(FIG5_A_MODES, FIG5_A_MIN_TAXA)
+fig5_b_df <- pa_frame(FIG5_B_MODES, FIG5_B_MIN_TAXA)
+
+taxa_a <- pa_shown_taxa(fig5_a_df)
+taxa_b <- pa_shown_taxa(fig5_b_df)
+fig5_taxa <- union(taxa_a, taxa_b)
+# Figure 4 lineages with no panel feature (e.g. Anaeramoeba, Dysnectes) are added as all-absent
+# columns so their absence is visible next to Figure 4; set FALSE to drop them
+INCLUDE_FIG4_TAXA <- TRUE
+if (INCLUDE_FIG4_TAXA) {
+  fig5_taxa <- union(fig5_taxa, taxon_pa_matrix |> filter(taxon %in% FIG4_TAXA) |>
+                                  distinct(cur_L4) |> pull())
+}
+
+# column order: most features present (all samples) across both panels first
+fig5_taxon_levels <- bind_rows(fig5_a_df, fig5_b_df) |>
+  filter(cur_L4 %in% fig5_taxa) |>
+  summarise(n = sum(all_samples == "present"), .by = taxon) |>
+  arrange(desc(n)) |> pull(taxon) |> unique()
+
+message(glue("Figure 5: {length(fig5_taxa)} lineages; {length(setdiff(fig5_taxa, taxa_a))} added to 5A ",
+             "and {length(setdiff(fig5_taxa, taxa_b))} added to 5B as all-absent columns"))
+
+fig5_a <- pa_prepare(fig5_a_df, fig5_taxa, fig5_taxon_levels)
+fig5_b <- pa_prepare(fig5_b_df, fig5_taxa, fig5_taxon_levels)
+```
+
+# Supplementary Figure 5: all lineages (split tiles, as in 06)
+
+Each tile is cut on the bottom-left to top-right diagonal: vent = top-left triangle, non-vent =
+bottom-right triangle.
+
+```{r plot-split}
+# Polygons sit on a discrete axis set by an invisible geom_tile(), so free facet scales still
+# collapse to the taxa/features in each facet; triangle coordinates use each tile's position
+# within its facet (rank among levels present there). Same code as 06 plot_taxon_pa(split_tiles).
+plot_pa_split <- function(df, base_size = 6, show_x = TRUE) {
+  split_pal <- c(setNames(panel_pal$vent,    paste0("vent.",    names(panel_pal$vent))),
+                 setNames(panel_pal$nonvent, paste0("nonvent.", names(panel_pal$nonvent))))
+  split_labs <- c(vent.present = "Vent: present", vent.below_threshold = "Vent: below threshold",
+                  vent.absent = "Vent: absent", nonvent.present = "Non-vent: present",
+                  nonvent.below_threshold = "Non-vent: below threshold",
+                  nonvent.absent = "Non-vent: absent")
+  df <- df |>
+    mutate(px = dense_rank(as.integer(taxon)),       .by = cur_group) |>
+    mutate(py = dense_rank(as.integer(feature_lab)), .by = c(mode, subcategory))
+  poly <- bind_rows(mutate(df, half = "vent",    state = as.character(vent)),
+                    mutate(df, half = "nonvent", state = as.character(nonvent))) |>
+    mutate(tile_id = row_number(), key = paste(half, state, sep = ".")) |>
+    cross_join(tibble(v = 1:3)) |>
+    mutate(ox = if_else(half == "vent", c(-.5, -.5, .5)[v], c(-.5, .5, .5)[v]),
+           oy = if_else(half == "vent", c(-.5, .5, .5)[v], c(-.5, -.5, .5)[v]),
+           x = px + ox, y = py + oy)
+
+  ggplot() +
+    geom_tile(data = df, aes(taxon, feature_lab), fill = NA, colour = NA) +
+    geom_polygon(data = poly, aes(x, y, group = tile_id, fill = key),
+                 color = "grey70", linewidth = 0.1) +
+    scale_fill_manual(values = split_pal, labels = split_labs, drop = FALSE, name = NULL) +
+    scale_x_discrete(labels = taxon_label_fun) +
+    scale_y_discrete(labels = feature_label_fun) +
+    facet_grid(mode + subcategory ~ cur_group, scales = "free", space = "free") +
+    labs(x = NULL, y = NULL) +
+    theme_minimal(base_size = base_size) +
+    theme(panel.grid = element_blank(),
+          legend.position = "bottom",
+          axis.text.y = element_text(color = "black"),
+          axis.text.x = if (show_x) element_text(angle = 90, hjust = 1, vjust = 0.5, color = "black")
+                        else element_blank(),
+          strip.text.x = element_text(angle = 90, hjust = 0, size = base_size - 1, color = "black"),
+          strip.text.y = element_text(angle = 0, hjust = 0, size = base_size - 1, color = "black"))
+}
+```
+
+```{r fig5}
+#| fig-width: 20
+#| fig-height: 11
+# x-axis labels on the bottom panel only; supergroup strips on both
+fig5 <- plot_pa_split(fig5_a, show_x = FALSE) / plot_pa_split(fig5_b) +
+  plot_layout(heights = c(n_distinct(fig5_a$feature_lab), n_distinct(fig5_b$feature_lab)),
+              guides = "collect") +
+  plot_annotation(tag_levels = "A", title = "Vent (top left) | Non-vent (bottom right)",
+                  caption = pa_caption) &
+  theme(legend.position = "bottom")
+fig5
+# ggsave("figures/ALT/ALT_06b-figS-fig5-all-lineages-taxon-pa.svg", fig5, width = 21, height = 12)
+```
+
+# Figure 5, main text (reduced lineage set)
+
+<!-- >SKH: 2026-11-21 main-text version. The full figure above (`fig5`) is the supplementary figure. -->
+
+The supplementary figure (`fig5` above) keeps every lineage. The main-text version drops the
+Opisthokonta, Archaeplastida and Alveolata-Unannotated supergroups, and any lineage with fewer than
+`MAIN_MIN_FEATURES` features present (vent or non-vent) across both panels. Figure 4 lineages are kept
+regardless of either rule (`MAIN_KEEP_FIG4`), so their absence stays visible and Florideophyceae stays in. Feature rows and column order are the
+same as the supplementary figure.
+
+```{r fig5-main-taxa}
+#| message: true
+MAIN_DROP_GROUPS  <- c("Opisthokonta", "Archaeplastida", "Alveolata-Unannotated")
+MAIN_MIN_FEATURES <- 2      # drop lineages with only 1 feature present
+MAIN_KEEP_FIG4    <- TRUE   # keep Figure 4 lineages regardless of group or MAIN_MIN_FEATURES
+
+main_taxon_counts <- bind_rows(fig5_a, fig5_b) |>
+  summarise(n_present = sum(vent == "present" | nonvent == "present"),
+            .by = c(cur_group, taxon))
+
+fig5_main_taxa <- main_taxon_counts |>
+  # >SKH: 2026-11-22 Figure 4 lineages bypass both the group drop and the minimum (keeps Florideophyceae)
+  filter((!cur_group %in% MAIN_DROP_GROUPS & n_present >= MAIN_MIN_FEATURES) |
+           (MAIN_KEEP_FIG4 & taxon %in% FIG4_TAXA)) |>
+  pull(taxon) |> as.character()
+
+message(glue("Main-text Figure 5: {length(fig5_main_taxa)} of {nrow(main_taxon_counts)} lineages"))
+
+fig5_main_a <- fig5_a |> filter(taxon %in% fig5_main_taxa) |> mutate(taxon = fct_drop(taxon))
+fig5_main_b <- fig5_b |> filter(taxon %in% fig5_main_taxa) |> mutate(taxon = fct_drop(taxon))
+```
+### Figure 5.
+
+```{r fig5-main}
+#| fig-width: 10
+#| fig-height: 10
+fig5_main <- plot_pa_split(fig5_main_a, show_x = FALSE) / plot_pa_split(fig5_main_b) +
+  plot_layout(heights = c(n_distinct(fig5_main_a$feature_lab), n_distinct(fig5_main_b$feature_lab)),
+              guides = "collect") +
+  plot_annotation(tag_levels = "A", title = "Vent (top left) | Non-vent (bottom right)",
+                  caption = pa_caption) &
+  theme(legend.position = "bottom")
+fig5_main
+# ggsave("figures/ALT/ALT_06b-fig5-main-panel-taxon-pa.svg", fig5_main, width = 10, height = 10)
+```
+
+
+# Figure 5, main text: selected genes, Alveolata and Excavata
+
+<!-- >SKH: 2026-11-29 appended with Sarah's OK. Smaller main-text Figure 5: named genes + three panel groups,
+ALT appeared rule (>= 1 unit), only Alveolata-* supergroups and Excavata, lineages with >= 1 selected feature present,
+features with no lineage present dropped. Prokaryote-type KOs marked [P] = evidence of prokaryote-origin.
+Dynein = both heavy-chain KOs (K10408, K10413); ARSB row = K01135 + K12375. Also saved standalone as a draft:
+/mnt/project-files/drafts/fig5_small_2026-11-29/ALT_06d-fig5-small-gene-set.R -->
+
+```{r fig5-small-params}
+SMALL_PA_MATRIX   <- "output-tables/ALT/ALT_06_panel_taxon_pa_matrix.csv"
+SMALL_PANEL_TABLE <- "output-tables/ALT/ALT_06_panel_habitat.csv"
+OUT_FIG     <- "figures/ALT/ALT_06d-fig5-small-gene-set"
+OUT_TAB     <- "output-tables/ALT/ALT_06d_fig5_small_pairs.csv"
+
+```
+
+```{r fig5-small-features}
+# --- row blocks, in Sarah's order (block labels are placeholders; edit freely) ----
+block_levels <- c("Cytoskeleton & motility", "Cathepsins L, F", "Cathepsin Z",
+                  "Lysosomal hydrolases", "Ca2+ signalling", "FA activation",
+                  "Stress chaperones", "Protease & nutrient salvage",
+                  "Host-symbiont metabolite exchange", "Hydrogen/anaerobic energy")
+
+named_features <- tribble(
+  ~feature_id, ~block,
+  "K07374", "Cytoskeleton & motility",  # TUBA
+  "K07375", "Cytoskeleton & motility",  # TUBB
+  "K10408", "Cytoskeleton & motility",  # DNAH, axonemal dynein heavy chain
+  "K10413", "Cytoskeleton & motility",  # DYNC1H, cytoplasmic dynein heavy chain
+  "K01365", "Cathepsins L, F",          # CTSL
+  "K01373", "Cathepsins L, F",          # CTSF
+  "K08568", "Cathepsin Z",              # CTSZ (KEGG: cathepsin X)
+  "K01374", "Lysosomal hydrolases",     # CTSO
+  "K01366", "Lysosomal hydrolases",     # CTSH
+  "K01279", "Lysosomal hydrolases",     # TPP1/CLN2
+  "K01135", "Lysosomal hydrolases",     # ARSB
+  "K12375", "Lysosomal hydrolases",     # ARSI_J (same panel row as ARSB)
+  "K13412", "Ca2+ signalling",          # CDPK
+  "K01897", "FA activation",    # ACSL
+  "K03283", "Stress chaperones",        # HSP70
+  "K04079", "Stress chaperones"         # HSP90
+)
+group_blocks <- c("Proteases and nutrient salvage"       = "Protease & nutrient salvage",
+                  "Nutrient salvage transporters"        = "Protease & nutrient salvage",
+                  "Host-symbiont metabolite exchange"    = "Host-symbiont metabolite exchange",
+                  "Hydrogen/anaerobic energy metabolism" = "Hydrogen/anaerobic energy",
+                  "Hydrogenosome-methanogen coupling"    = "Hydrogen/anaerobic energy")
+
+# Prokaryote-type KOs: gene families with no known eukaryotic host copy (bacterial
+# complex I subunits, PFL/formate, fumarate reductase, asnA, prokaryotic acetate
+# transporter). PFO (por) and [FeFe]-hydrogenase stay unflagged: anaerobic protists
+# carry them in their own genomes (same call as the 05d gene_origin() screen).
+PROK_ORIGIN <- c("K00334", "K00335", "K00656", "K06212", "K18556", "K18557",
+                 "K01914", "K07034")
+
+```
+
+```{r fig5-small-load}
+# --- load ----------------------------------------------------------------------
+small_features <- read_csv(SMALL_PANEL_TABLE, show_col_types = FALSE) |>
+  select(feature_id, primary_category, subcategory, gene_disp, ko_symbol)
+
+# a feature can sit in several subcategories ("A | B"); take the first group it matches
+group_hits <- small_features |>
+  separate_longer_delim(subcategory, " | ") |>
+  filter(subcategory %in% names(group_blocks)) |>
+  mutate(block = group_blocks[subcategory]) |>
+  distinct(feature_id, block) |>
+  slice_head(n = 1, by = feature_id)
+
+selected <- bind_rows(named_features, anti_join(group_hits, named_features, by = "feature_id")) |>
+  left_join(small_features, by = "feature_id") |>
+  mutate(prok = feature_id %in% PROK_ORIGIN,
+         symbol = coalesce(ko_symbol, str_remove(feature_id, "^pfam:")),
+         id_lab = if_else(str_starts(feature_id, "pfam:"), "Pfam", feature_id),
+         symbol = if_else(feature_id == "pfam:Fe_hyd_lg_C+Fe_hyd_SSU", "HYDA", symbol),
+         row_lab = paste0(symbol, " (", id_lab, ")", if_else(prok, " [P]", "")))
+stopifnot(!anyNA(selected$gene_disp))
+
+small_pa <- read_csv(SMALL_PA_MATRIX, show_col_types = FALSE) |>
+  select(cur_group, cur_L4, taxon, feature_id, vent, nonvent) |>
+  inner_join(selected |> select(feature_id, block, row_lab, prok), by = "feature_id") |>
+  mutate(present_any = vent == "present" | nonvent == "present")
+
+```
+
+```{r fig5-small-filter}
+#| message: true
+# --- Sarah's filters: drop never-present features, keep lineages with >= 1 ----------
+kept_features <- small_pa |> filter(present_any) |> distinct(feature_id) |> pull()
+dropped       <- setdiff(selected$feature_id, kept_features)
+# Sarah chose >= 1 (2026-11-29); raise to shorten the x-axis (counts printed below)
+MIN_FEATURES_PER_LINEAGE <- 1
+# Sarah (2026-11-29): only Alveolata-* supergroups and Excavata
+KEEP_GROUP <- function(g) str_starts(g, "Alveolata") | g == "Excavata"
+small_pa <- small_pa |> filter(KEEP_GROUP(cur_group))
+kept_features <- small_pa |> filter(present_any) |> distinct(feature_id) |> pull()
+dropped       <- setdiff(selected$feature_id, kept_features)
+taxon_n <- small_pa |> filter(present_any, feature_id %in% kept_features) |> count(cur_L4)
+message("[06d] lineages with >= 1/2/3/5 selected features present: ",
+        paste(map_int(c(1, 2, 3, 5), \(k) sum(taxon_n$n >= k)), collapse = "/"))
+kept_taxa     <- taxon_n |> filter(n >= MIN_FEATURES_PER_LINEAGE) |> pull(cur_L4)
+
+small_grp <- unique(small_pa$cur_group)
+small_grp_levels <- c(intersect(SUPERGROUP_0_ordering, small_grp), setdiff(small_grp, SUPERGROUP_0_ordering))
+
+fig_df <- small_pa |>
+  filter(feature_id %in% kept_features, cur_L4 %in% kept_taxa)
+
+taxon_levels <- fig_df |>
+  summarise(n = sum(present_any), .by = taxon) |>
+  arrange(desc(n), taxon) |> pull(taxon)
+row_levels <- selected |>
+  filter(feature_id %in% kept_features) |>
+  mutate(block = factor(block, levels = block_levels)) |>
+  arrange(block, row_number()) |> pull(row_lab) |> rev()
+
+fig_df <- fig_df |>
+  mutate(cur_group = factor(cur_group, levels = small_grp_levels),
+         taxon     = factor(taxon, levels = taxon_levels),
+         row_lab   = factor(row_lab, levels = row_levels),
+         block     = factor(block, levels = block_levels))
+
+message(glue("[06d] {n_distinct(fig_df$row_lab)} of {nrow(selected)} features kept; ",
+             "{n_distinct(fig_df$taxon)} lineages with >= 1 present"))
+message("[06d] dropped (no lineage present): ",
+        paste(selected$row_lab[selected$feature_id %in% dropped], collapse = ", "))
+
+```
+
+```{r fig5-small-plot}
+#| fig-width: 10
+#| fig-height: 8
+# --- plot: split tiles (same geometry as ALT_06b plot_pa_split) ------------------------
+tile_pal <- c(vent.present = "#b74a70", vent.below_threshold = "#ecd0db", vent.absent = "white",
+              nonvent.present = "#346D6E", nonvent.below_threshold = "#cfe2e2", nonvent.absent = "white")
+tile_labs <- c(vent.present = "Vent: appeared (>= 1 unit)", vent.below_threshold = "Vent: below threshold",
+               vent.absent = "Vent: not detected", nonvent.present = "Non-vent: appeared (>= 1 unit)",
+               nonvent.below_threshold = "Non-vent: below threshold",
+               nonvent.absent = "Non-vent: not detected")
+
+plot_split <- function(df, base_size = 7) {
+  df <- df |>
+    mutate(px = dense_rank(as.integer(taxon)),   .by = cur_group) |>
+    mutate(py = dense_rank(as.integer(row_lab)), .by = block)
+  poly <- bind_rows(mutate(df, half = "vent",    state = vent),
+                    mutate(df, half = "nonvent", state = nonvent)) |>
+    mutate(tile_id = row_number(), key = paste(half, state, sep = ".")) |>
+    cross_join(tibble(v = 1:3)) |>
+    mutate(ox = if_else(half == "vent", c(-.5, -.5, .5)[v], c(-.5, .5, .5)[v]),
+           oy = if_else(half == "vent", c(-.5, .5, .5)[v], c(-.5, -.5, .5)[v]),
+           x = px + ox, y = py + oy)
+  ggplot() +
+    geom_tile(data = df, aes(taxon, row_lab), fill = NA, colour = NA) +
+    geom_polygon(data = poly, aes(x, y, group = tile_id, fill = key),
+                 colour = "grey70", linewidth = 0.1) +
+    scale_fill_manual(values = tile_pal, labels = tile_labs, breaks = names(tile_pal),
+                      drop = TRUE, name = NULL) +
+    facet_grid(block ~ cur_group, scales = "free", space = "free",
+               labeller = labeller(block = label_wrap_gen(18))) +
+    labs(x = NULL, y = NULL,
+         caption = "[P] evidence of prokaryote-origin (could be HGT, consortia/symbiosis or contamination)") +
+    theme_minimal(base_size = base_size) +
+    theme(panel.grid = element_blank(), legend.position = "bottom",
+          axis.text   = element_text(colour = "black"),
+          axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5),
+          strip.text.x = element_text(angle = 90, hjust = 0, size = base_size - 1),
+          strip.text.y = element_text(angle = 0, hjust = 0, size = base_size - 1))
+}
+
+fig5_small <- plot_split(fig_df) +
+  ggtitle("Vent (top left) | Non-vent (bottom right)")
+fig5_small
+ggsave("figures/ALT/ALT_fig5-main-smaller.svg", fig5_small, width = 10, height = 8)
+# w <- 2.5 + 0.13 * n_distinct(fig_df$taxon)
+# h <- 2.0 + 0.14 * n_distinct(fig_df$row_lab)
+# dir.create(dirname(OUT_FIG), showWarnings = FALSE, recursive = TRUE)
+# ggsave(paste0(OUT_FIG, ".svg"), fig5_small, width = w, height = h)
+# ggsave(paste0(OUT_FIG, ".png"), fig5_small, width = w, height = h, dpi = 300, bg = "white")
+# 
+# fig_df |>
+#   arrange(block, row_lab, cur_group, taxon) |>
+#   select(block, feature_id, row_lab, prok_origin = prok, cur_group, taxon, cur_L4, vent, nonvent) |>
+#   write_csv(OUT_TAB)
+```

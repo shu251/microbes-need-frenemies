@@ -1,0 +1,69 @@
+# Shared analysis parameters
+# July 2026
+# In order to avoid editing every single file and creating lots of replicate code, use this to have universal set up parameters. 
+# Run this line first in every code: `scripts/00_setup.R.`
+## If parameters need to be resvied. Change here, not inline.
+## Tried to keep this to unify things that appear at least more than twice. 
+
+# --- filtering ---
+# min_tpm: 5             # RETIRED 2026-09-25: no per-row TPM cutoff. Shared prep is
+                         # R/prep_paired.R; community matrices use prevalence_filter(..., 4).
+
+# --- detection and occupancy for presence/absence work (05b, 06, 07; 2026-10-12) ---
+# A feature is detected in a sample unit when its unit total is >= detect_min_tpm
+# scaledTPM AND >= detect_min_per_million of that unit's retained expression.
+# scaledTPM carries library size, so a TPM floor alone favors deep units.
+detect_min_tpm: 1
+detect_min_per_million: 10
+# Associated with a habitat = detected in >= this fraction of its units
+# (0.30 -> >= 4 of 13 vent units, >= 2 of 6 non-vent units).
+occupancy_min_frac: 0.30
+# 2026-11-23: habitat CLASSES (05, 05b, 06 C-D, 08 baseline) use unit counts instead of
+# occupancy_min_frac. occupancy_min_frac still sets the 06 / 06b presence panels and 09.
+vent_min_units: 3          # vent-associated = detected in >= 3 of 13 vent units
+nonvent_min_units: 3       # non-vent-associated = detected in >= 3 of 6 non-vent units
+# Vent-only tolerates detections in these non-vent tokens (vent-influenced water);
+# a feature loses vent-only only when detected in background water.
+ventonly_tolerated_tokens: ["Plume"]
+# A taxon carries a KO when the taxon x KO pair is detected in >= this many vent units.
+pair_min_units: 2
+transform: "rclr"          # compositional transform (robust CLR); Aitchison = rclr + Euclidean
+
+# --- reproducibility ---
+seed: 20260730
+permutations: 9999         # PERMANOVA / betadisper / Procrustes / RDA term tests
+fdr_alpha: 0.05            # Benjamini-Hochberg family-wise threshold (keep this file ASCII: under a C
+                         # locale, yaml::read_yaml() stops reading at a non-ASCII byte
+                         # and every key below it silently disappears)
+
+# --- feature definitions ---
+taxon_rank: "SUPERGROUP_PHYLUM"
+taxon_rank_class: "SUPERGROUP_PHYLUM_CLASS"
+taxon_rank_fine: "full_classification"
+function_feature: "KO"              # KEGG ortholog from the external annotation contract
+adonis_by: "margin"                 # marginal (order-independent) term tests
+
+# --- upstream data contract (trophic-mode panel) ---
+annotation_version: "DRAFT"                     # pin to a real release before submission
+annotation_path: "data/gene-lists/gene_candidates_central.csv"   # compiled by scripts/00c_build_central_table.R
+annotation_checksum: ""
+min_join_coverage: 0.60
+
+# --- marker-gene panels: RETIRED 2026-10-10 (scripts/build_marker_panel.R is in _to_delete/;
+#     the panel now comes from scripts/00_build_gene_sets.R) ---
+# # Each panel = a candidate CSV (search terms) + a curation CSV (human decisions).
+# # `reference` is optional: a frozen output the rebuild is compared against.
+# marker_panel_out: "marker-gene-curation/validated"
+# marker_panel_cache: "marker-gene-curation/cache"
+# marker_panels:
+#   defense_symbiosis:
+#     candidates: "marker-gene-curation/input/panel_defense_symbiosis_candidates.csv"
+#     curation:   "marker-gene-curation/input/panel_defense_symbiosis_curation.csv"
+#     reference:  "marker-gene-curation/marker_panel_validated.csv"
+#   phagotrophy:
+#     candidates: "marker-gene-curation/input/panel_phagotrophy_candidates.csv"
+#     curation:   "marker-gene-curation/input/panel_phagotrophy_curation.csv"
+
+# --- vent / non-vent definition (used by R/bin_vent.R) ---
+# Non-vent = any sample whose habitat token is one of these; everything else = Vent.
+nonvent_tokens: ["Background", "Plume", "BSW", "IntlDistrict", "ASHES"]

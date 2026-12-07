@@ -23,3 +23,8 @@ _to_delete/
 # docs/ only -- render from the project root (see _quarto.yml).
 scripts/*.html
 scripts/*_files/
+
+# 2026-12 overhaul: old scripts folder keeps its stray renders out of git too
+scripts-archive/*.html
+scripts-archive/*_files/
+.fuse_hidden*
