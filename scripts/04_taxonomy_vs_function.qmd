@@ -1094,3 +1094,160 @@ Monographs* 69:1–24.
 ```{r session-info}
 sessionInfo()
 ```
+
+# Taxon composition: vent vs non-vent at group and class level
+
+<!-- Added 2026-12-07 (overhaul): moved here from ALT_05 `composition-contrast`, `fig-delta-distribution`, `fig-taxa-heatmap`, `fig-group-contrast` (plan: supplementary). Self-contained: loads its own inputs. Community-level, so non-vent = plume + background. -->
+
+Shares sum to 1 within a unit, so the contrast is tested on robust-CLR values (zeros kept at 0); shares are only displayed. Units, not libraries, are the replicates.
+
+* **Whole composition:** PERMANOVA on rCLR Euclidean (Aitchison) distance, vent vs non-vent, with PERMDISP (13 vs 6 units is unbalanced, so a dispersion difference can look like a location difference).
+* **Per group / lineage:** Cliff's delta (vent focal) on rCLR, against the 95th percentile of the permuted largest |delta| over all features (2,000 permutations). `DELTA_ENRICH` = 0.5 is an effect-size line, not a test.
+
+```{r comp-data}
+#| message: true
+c4_paired <- load_paired()
+c4_units  <- unit_table(c4_paired)
+c4_bin    <- set_names(c4_units$vent_bin, c4_units$unit)
+DELTA_ENRICH <- 0.5
+N_PERM_COMP  <- 2000
+
+c4_group_unit <- unit_expression(c4_paired, "cur_group")
+c4_tax_unit   <- unit_expression(c4_paired, c("cur_group", "cur_L4"))
+
+c4_rclr <- function(ue, col) {
+  ue |> select(unit, feature = all_of(col), tpm) |>
+    pivot_wider(names_from = feature, values_from = tpm, values_fill = 0) |>
+    column_to_rownames("unit") |> as.matrix() |> rclr_transform()
+}
+c4_compare <- function(z) {
+  obs <- contrast_ranks(z, c4_bin[rownames(z)], "Vent")
+  null_max <- map_dbl(seq_len(N_PERM_COMP), \(i)
+    max(abs(contrast_ranks(z, set_names(sample(c4_bin[rownames(z)]), rownames(z)), "Vent")), na.rm = TRUE))
+  tibble(feature = names(obs), cliffs_delta = obs,
+         perm95_threshold = quantile(null_max, 0.95, names = FALSE)) |>
+    mutate(enriched = abs(cliffs_delta) >= DELTA_ENRICH,
+           significant = abs(cliffs_delta) >= perm95_threshold)
+}
+
+set.seed(params$seed)
+z_group <- c4_rclr(c4_group_unit, "cur_group")
+z_taxon <- c4_rclr(c4_tax_unit, "cur_L4")
+
+composition_permanova <- imap_dfr(list(curated_group = z_group, class_level = z_taxon), \(z, grain) {
+  meta <- tibble(unit = rownames(z)) |> left_join(c4_units, by = "unit")
+  d <- vegan::vegdist(z, method = "euclidean")
+  perm <- vegan::adonis2(d ~ vent_bin, data = meta, permutations = params$permutations)
+  disp <- vegan::permutest(vegan::betadisper(d, meta$vent_bin), permutations = params$permutations)
+  tibble(grain, n_features = ncol(z), R2 = perm$R2[1], p = perm$`Pr(>F)`[1],
+         dispersion_p = disp$tab$`Pr(>F)`[1])
+})
+composition_permanova
+
+c4_shares <- function(ue, by) complete_units(ue, c4_units, by) |>
+  summarise(mean_share = mean(share), median_share = median(share), occ = mean(detected),
+            .by = all_of(c(by, "vent_bin"))) |>
+  pivot_wider(names_from = vent_bin, values_from = c(mean_share, median_share, occ))
+
+composition_group <- c4_compare(z_group) |> rename(cur_group = feature) |>
+  left_join(c4_shares(c4_group_unit, "cur_group"), by = "cur_group") |>
+  arrange(desc(abs(cliffs_delta)))
+composition_taxon <- c4_compare(z_taxon) |> rename(cur_L4 = feature) |>
+  left_join(c4_shares(c4_tax_unit, c("cur_group", "cur_L4")), by = "cur_L4") |>
+  mutate(taxon = taxon_label_unique(cur_L4), .after = cur_L4) |>
+  arrange(desc(abs(cliffs_delta)))
+
+composition_group |> mutate(across(where(is.double), \(x) round(x, 3)))
+composition_taxon |> filter(significant) |> mutate(across(where(is.double), \(x) round(x, 3)))
+composition_taxon |> count(significant, enriched, higher_at_vent = cliffs_delta > 0)
+```
+
+```{r comp-fig-delta}
+#| fig-width: 7
+#| fig-height: 4
+c4_p95 <- unique(composition_taxon$perm95_threshold)
+fig_delta_dist <- composition_taxon |>
+  mutate(band = factor(case_when(significant ~ "Significant", enriched ~ "Enriched",
+                                 TRUE ~ "Below enrichment line"),
+                       levels = c("Below enrichment line", "Enriched", "Significant"))) |>
+  ggplot(aes(cliffs_delta)) +
+  geom_histogram(aes(fill = band), binwidth = 0.05, boundary = 0, colour = "white", linewidth = 0.15) +
+  geom_vline(xintercept = c(-c4_p95, c4_p95), linewidth = 0.4) +
+  geom_vline(xintercept = c(-DELTA_ENRICH, DELTA_ENRICH), linetype = "22", linewidth = 0.4) +
+  scale_fill_manual(values = c("Below enrichment line" = "grey82", Enriched = "#E69F00",
+                               Significant = "#0072B2"), name = NULL) +
+  coord_cartesian(xlim = c(-1.05, 1.05)) +
+  labs(x = "Cliff's delta on rCLR (positive = higher at vents)", y = "Class-level lineages",
+       caption = "Solid: 95th percentile of permuted largest |delta|. Dashed: |delta| = 0.5 effect-size line.") +
+  theme_classic(base_size = 10) + theme(legend.position = "top")
+fig_delta_dist
+dir.create("figures", showWarnings = FALSE)
+ggsave("figures/04_taxon_delta_distribution.svg", fig_delta_dist, width = 7, height = 4)
+```
+
+```{r comp-fig-group}
+#| fig-width: 8
+#| fig-height: 5
+c4_group_present <- intersect(SUPERGROUP_0_ordering, unique(c4_group_unit$cur_group))
+c4_gp <- complete_units(c4_group_unit, c4_units, "cur_group") |>
+  mutate(cur_group = factor(cur_group, levels = rev(c4_group_present)))
+c4_flags <- composition_group |> filter(significant) |>
+  mutate(cur_group = factor(cur_group, levels = levels(c4_gp$cur_group))) |>
+  left_join(summarise(c4_gp, y_top = max(share), .by = cur_group), by = "cur_group")
+
+fig_group_contrast <- ggplot(c4_gp, aes(cur_group, share)) +
+  stat_summary(aes(group = vent_bin), fun = median, fun.min = median, fun.max = median,
+               geom = "crossbar", width = 0.6, linewidth = 0.3, colour = "grey30",
+               position = position_dodge(width = 0.7)) +
+  geom_point(aes(fill = vent_bin, shape = vent_bin, group = vent_bin), size = 1.9, colour = "grey20",
+             position = position_jitterdodge(jitter.width = 0.15, jitter.height = 0, dodge.width = 0.7, seed = 1)) +
+  geom_text(data = c4_flags, aes(y = y_top * 1.05, label = "*"), size = 5) +
+  scale_fill_manual(values = color_bin, name = NULL) +
+  scale_shape_manual(values = c(Vent = 24, `Non-vent` = 21), name = NULL) +
+  scale_y_continuous(labels = scales::percent) +
+  coord_flip() +
+  labs(x = NULL, y = "Share of unit expression") +
+  theme_classic(base_size = 10)
+fig_group_contrast
+ggsave("figures/04_group_contrast.svg", fig_group_contrast, width = 8, height = 5)
+```
+
+```{r comp-fig-heatmap}
+#| fig-width: 5
+#| fig-height: 22
+#| warning: false
+c4_heat_taxa <- composition_taxon |>
+  mutate(row_lab = if_else(significant, paste0(taxon, " *"), taxon),
+         cur_group = factor(cur_group, levels = intersect(SUPERGROUP_0_ordering, unique(cur_group)))) |>
+  arrange(cur_group, desc(cliffs_delta)) |>
+  mutate(row_lab = fct_rev(fct_inorder(row_lab)))
+c4_heat <- z_taxon |>
+  as_tibble(rownames = "unit") |>
+  pivot_longer(-unit, names_to = "cur_L4", values_to = "rclr") |>
+  inner_join(select(c4_heat_taxa, cur_L4, cur_group, row_lab), by = "cur_L4") |>
+  left_join(select(c4_units, unit, vent_bin), by = "unit") |>
+  mutate(rclr = na_if(rclr, 0), vent_bin = fct_relevel(factor(vent_bin), "Vent"),
+         unit_lab = factor(unit, levels = order_sample_names, labels = label_sample_names))
+c4_cap <- quantile(abs(c4_heat$rclr), 0.99, na.rm = TRUE)
+fig_taxa_heatmap <- ggplot(c4_heat, aes(unit_lab, row_lab, fill = rclr)) +
+  geom_tile(colour = "white", linewidth = 0.2) +
+  scale_fill_distiller(palette = "RdBu", direction = -1, limits = c(-c4_cap, c4_cap),
+                       oob = scales::squish, na.value = "grey88", name = "rCLR") +
+  scale_x_discrete(expand = c(0, 0)) + scale_y_discrete(expand = c(0, 0), position = "right") +
+  facet_grid(cur_group ~ vent_bin, scales = "free", space = "free", switch = "y") +
+  labs(x = NULL, y = NULL) +
+  theme_minimal(base_size = 7) +
+  theme(panel.grid = element_blank(), legend.position = "top",
+        axis.text.x = element_text(angle = 60, hjust = 1, colour = "black"),
+        axis.text.y = element_text(hjust = 0, colour = "black"),
+        strip.text.y.left = element_text(angle = 0, hjust = 1), strip.placement = "outside",
+        panel.spacing = grid::unit(2, "pt"))
+fig_taxa_heatmap
+ggsave("figures/04_taxa_rclr_heatmap.svg", fig_taxa_heatmap, width = 5, height = 22)
+
+write_csv(composition_permanova, "output-tables/04_composition_permanova.csv")
+write_csv(composition_group, "output-tables/04_composition_group.csv")
+write_csv(composition_taxon, "output-tables/04_composition_taxon.csv")
+stopifnot(nrow(c4_units) == 19,
+          all(abs(summarise(c4_tax_unit, s = sum(share), .by = unit)$s - 1) < 1e-8))
+```

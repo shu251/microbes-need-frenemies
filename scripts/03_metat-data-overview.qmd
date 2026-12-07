@@ -380,8 +380,8 @@ plot_unit_distance <- function(d, title = NULL) {
            PLOT_Y_ORDER = factor(Y, levels = order_sample_names, labels = label_sample_names)) |>
     ggplot(aes(x = PLOT_X_ORDER, y = PLOT_Y_ORDER, fill = VALUE)) +
     geom_tile(color = "white", lwd = 0.75) +
-    scale_fill_stepsn(colors = orange_heat, n.breaks = 6,
-                      limits = range(m[upper.tri(m)])) +
+    scale_fill_viridis_c(option = "mako", direction = -1,
+                         limits = range(m[upper.tri(m)])) +
     scale_x_discrete(position = "top") +
     coord_equal() +
     theme_classic() +
@@ -731,3 +731,110 @@ l4_summary |>
 ```{r}
 sessionInfo()
 ```
+
+# Community function: KEGG level B, vent vs non-vent (Figure 3A)
+
+<!-- Added 2026-12-07 (overhaul): moved here from ALT_05 `kegg-habitat`, `kegg-rclr`, `fig-kegg-units-all`. Self-contained: loads its own inputs. Community-level, so non-vent = plume + background. -->
+
+Each KO is placed in its KEGG level-B categories (`read_brite_level_b()`); a KO in *n* categories splits its scaledTPM equally among them. Shares are of level-B-mapped expression. The contrast is Cliff's delta (vent focal) on robust-CLR values per unit, with tiers against the permuted largest |delta| over all categories (habitat labels shuffled across the 19 units, 2,000 permutations): * >= 50th, ** >= 75th, *** >= 95th percentile (*** = significant).
+
+```{r fig3a-data}
+#| message: true
+f3_paired <- load_paired()
+f3_units  <- unit_table(f3_paired)
+f3_brite  <- read_brite_level_b()
+
+f3_kegg_long <- f3_paired |>
+  select(sample_unit, n_reps, vent_bin, habitat3, field, ko_id, scaledTPM) |>
+  inner_join(select(f3_brite, ko_id, a_description, description, n_cat), by = "ko_id",
+             relationship = "many-to-many") |>
+  mutate(scaledTPM = scaledTPM / n_cat)
+
+# share of each unit's expression that maps to level B
+unit_expression(f3_paired |> mutate(mapped = ko_id %in% f3_brite$ko_id), "mapped") |>
+  filter(mapped) |>
+  summarise(min = min(share), median = median(share), max = max(share), .by = vent_bin)
+
+f3_kegg_unit <- unit_expression(f3_kegg_long, c("a_description", "description"))
+
+kegg_by_habitat <- complete_units(f3_kegg_unit, f3_units, c("a_description", "description")) |>
+  summarise(mean_share = mean(share), median_share = median(share),
+            .by = c(a_description, description, vent_bin)) |>
+  pivot_wider(names_from = vent_bin, values_from = c(mean_share, median_share)) |>
+  arrange(desc(`mean_share_Vent` + `mean_share_Non-vent`))
+kegg_by_habitat |> mutate(across(where(is.double), \(x) round(100 * x, 2)))
+```
+
+```{r fig3a-contrast}
+#| message: true
+N_PERM_COMP <- 2000
+f3_bin <- set_names(f3_units$vent_bin, f3_units$unit)
+
+z_kegg <- f3_kegg_unit |>
+  select(unit, description, tpm) |>
+  pivot_wider(names_from = description, values_from = tpm, values_fill = 0) |>
+  column_to_rownames("unit") |> as.matrix() |> rclr_transform()
+
+set.seed(params$seed)
+f3_obs <- contrast_ranks(z_kegg, f3_bin[rownames(z_kegg)], "Vent")
+f3_null_max <- map_dbl(seq_len(N_PERM_COMP), \(i) {
+  lab <- set_names(sample(f3_bin[rownames(z_kegg)]), rownames(z_kegg))
+  max(abs(contrast_ranks(z_kegg, lab, "Vent")), na.rm = TRUE)
+})
+composition_kegg <- tibble(description = names(f3_obs), cliffs_delta = f3_obs,
+                           perm50_threshold = quantile(f3_null_max, 0.50, names = FALSE),
+                           perm75_threshold = quantile(f3_null_max, 0.75, names = FALSE),
+                           perm95_threshold = quantile(f3_null_max, 0.95, names = FALSE)) |>
+  mutate(significant = abs(cliffs_delta) >= perm95_threshold,
+         delta_stars = case_when(abs(cliffs_delta) >= perm95_threshold ~ "***",
+                                 abs(cliffs_delta) >= perm75_threshold ~ "**",
+                                 abs(cliffs_delta) >= perm50_threshold ~ "*",
+                                 TRUE ~ "")) |>
+  left_join(distinct(kegg_by_habitat, a_description, description), by = "description") |>
+  arrange(desc(abs(cliffs_delta)))
+composition_kegg |> mutate(across(where(is.double), \(x) round(x, 3)))
+```
+
+```{r fig3a}
+#| fig-width: 7
+#| fig-height: 6
+#| warning: false
+f3_heat <- z_kegg |>
+  as_tibble(rownames = "unit") |>
+  pivot_longer(-unit, names_to = "description", values_to = "rclr") |>
+  left_join(composition_kegg, by = "description") |>
+  left_join(select(f3_units, unit, vent_bin), by = "unit") |>
+  mutate(rclr = na_if(rclr, 0),
+         vent_bin = fct_relevel(factor(vent_bin), "Vent"),
+         unit_lab = factor(unit, levels = order_sample_names, labels = label_sample_names),
+         row_lab = if_else(delta_stars != "", paste(description, delta_stars), description)) |>
+  arrange(a_description, desc(cliffs_delta)) |>
+  mutate(row_lab = fct_rev(fct_inorder(row_lab)))
+f3_cap <- quantile(abs(f3_heat$rclr), 0.99, na.rm = TRUE)
+
+fig3a <- ggplot(f3_heat, aes(unit_lab, row_lab, fill = rclr)) +
+  geom_tile(colour = "grey5", linewidth = 0.3) +
+  scale_fill_distiller(palette = "RdBu", direction = -1, limits = c(-f3_cap, f3_cap),
+                       oob = scales::squish, na.value = "grey88", name = "rCLR") +
+  scale_x_discrete(expand = c(0, 0)) +
+  scale_y_discrete(expand = c(0, 0), position = "right") +
+  facet_grid(a_description ~ vent_bin, scales = "free", space = "free", switch = "y",
+             labeller = labeller(a_description = label_wrap_gen(18))) +
+  labs(x = NULL, y = NULL) +
+  theme_minimal(base_size = 9) +
+  theme(panel.grid = element_blank(), legend.position = "top",
+        axis.text = element_text(colour = "black"),
+        axis.text.x = element_text(angle = 60, hjust = 1),
+        axis.text.y = element_text(hjust = 0, vjust = 0.5),
+        strip.text.y.left = element_text(angle = 0, hjust = 1), strip.placement = "outside",
+        panel.spacing = grid::unit(2, "pt"))
+fig3a
+dir.create("figures", showWarnings = FALSE)
+ggsave("figures/03_fig3A_kegg_units.svg", fig3a, width = 7, height = 6)
+
+write_csv(kegg_by_habitat, "output-tables/03_kegg_by_habitat.csv")
+write_csv(composition_kegg, "output-tables/03_composition_kegg.csv")
+stopifnot(nrow(f3_units) == 19, !anyNA(f3_heat$unit_lab))
+```
+
+> Fig 3A draft legend: Robust-CLR expression of every KEGG level-B category, one column per sample unit (13 vent; 6 non-vent = 3 plume + 3 background). Colour: log mapped expression relative to the geometric mean of the categories present in the unit (white, 0; grey, absent). Rows grouped by level A, ordered by Cliff's delta (vent focal), higher at vents on top. Asterisks: |delta| against the permuted largest |delta| (2,000 permutations): * >= 50th, ** >= 75th, *** >= 95th percentile (significant).

@@ -1,0 +1,404 @@
+---
+title: "06 - Vent signature of taxon-specific functions"
+date: last-modified
+---
+
+This script reads the 05 tables and describes the vent signature. A **taxon-specific function** is one lineage (`cur_L4`) x one KO; its classes come from 05 (rule: detected in >= 1 unit).
+
+| Class (column value) | Label in text and figures | Meaning |
+|---|---|---|
+| `vent_only` | *vent* | detected at >= 1 vent unit, never in background water (plume allowed) |
+| `plume_only` | *plume* | detected only in plume (never at a vent or in background) |
+| `shared` | *shared* | detected in vent or plume, and in background |
+| `background_only` | *background* | detected only in background water |
+
+Sections:
+
+1. Class counts against the depth-thinned null (from 05).
+2. KEGG level-B representation in each class (Fisher's exact test, BH) -> **Fig 3B**.
+3. Lineages: how many functions each lineage has and how many reach vents (**Fig 4A**), and which lineages carry the vent and background functions (**Fig 4B**). Bars per lineage -> **Fig S5**.
+4. Evidence of prokaryote origin, by class and lineage.
+5. Relative expression bubbles (lineage x level-B share of protistan expression).
+
+Outputs: `output-tables/06_*.csv`, `figures/06_*.svg`.
+
+```{r setup}
+#| message: false
+#| warning: false
+source(if (file.exists("_setup.R")) "_setup.R" else "scripts/_setup.R")
+dir.create("figures", showWarnings = FALSE)
+```
+
+```{r inputs}
+#| message: true
+pair_class <- read_csv("output-tables/05_pair_class.csv", show_col_types = FALSE)
+pair_unit  <- read_csv("output-tables/05_pair_unit.csv.gz", show_col_types = FALSE)
+null_counts <- read_csv("output-tables/05_null_counts.csv", show_col_types = FALSE)
+paired <- load_paired()            # lineage-level detection and unit totals (section 3, 5)
+units  <- unit_table(paired)
+brite_map <- read_brite_level_b()  # protist-appropriate level-B categories
+
+BY <- c("cur_L4", "ko_id")
+CLASSES <- c("vent_only", "plume_only", "shared", "background_only")
+class_lab <- c(vent_only = "Vent", plume_only = "Plume", shared = "Shared", background_only = "Background")
+class_pal <- c(vent_only = "#7A1F45", plume_only = "#C08A2E", shared = "grey70", background_only = "#1F5556")
+
+pairs <- pair_class |> filter(class %in% CLASSES) |>
+  mutate(class = factor(class, levels = CLASSES))
+count(pairs, class)
+```
+
+# 1. Class counts against the null
+
+Observed counts use every unit. The null thins every unit to the same depth and shuffles which unit is background within each field (05). The main run drops the shallowest unit (White Castle); the all-units run is the sensitivity check.
+
+```{r null-table}
+observed_all <- count(pairs, class, name = "n_observed_full_depth")
+
+null_tbl <- null_counts |>
+  filter(class %in% CLASSES) |>
+  mutate(run = factor(run, levels = c("drop_shallowest", "all_units")),
+         class = factor(class, levels = CLASSES),
+         direction = case_when(p_greater <= params$fdr_alpha ~ "more than chance",
+                               p_less    <= params$fdr_alpha ~ "fewer than chance",
+                               .default = "within chance")) |>
+  arrange(run, class) |>
+  select(run, depth, n_labelings, class, observed, null_median, null_q05, null_q95,
+         p_greater, p_less, direction)
+
+null_tbl |> mutate(across(c(observed, starts_with("null_")), round))
+observed_all
+```
+
+# 2. KEGG level-B representation (Fig 3B)
+
+For each class and level-B category: observed functions in the category versus the number expected if functions fell into classes at random. The universe is every detected taxon-specific function whose KO maps to a protist-appropriate level-B category (all three classes together). A KO in several categories counts once in each. Fisher's exact test (two-sided), BH across all category x class tests.
+
+```{r enrichment}
+#| message: true
+pair_cat <- pairs |>
+  select(all_of(BY), class) |>
+  inner_join(select(brite_map, ko_id, a_description, description), by = "ko_id",
+             relationship = "many-to-many") |>
+  mutate(feature = paste(cur_L4, ko_id, sep = "|"))
+
+message(glue("{n_distinct(pair_cat$feature)} of {nrow(pairs)} detected functions map to level B"))
+
+enrich <- map(CLASSES, \(cl) mutate(pair_cat, set = cl, in_set = class == cl)) |>
+  bind_rows() |>
+  enrich_fisher(feature = "feature", category = "description", .by = "set") |>
+  left_join(distinct(brite_map, description, a_description), by = "description") |>
+  mutate(set = factor(set, levels = CLASSES))
+
+enrich |> filter(sig) |> arrange(set, q) |>
+  select(set, a_description, description, k, expected, log2_ratio, q) |>
+  mutate(across(where(is.double), \(x) signif(x, 3)))
+```
+
+```{r fig-enrichment}
+#| fig-width: 7
+#| fig-height: 8
+#| warning: false
+set_n <- distinct(enrich, set, n_set) |>
+  mutate(lab = glue("{class_lab[as.character(set)]}\nn = {scales::comma(n_set)}"))
+
+fig3b <- enrich |>
+  mutate(ord = log2_ratio[match(paste("vent_only", description),
+                                paste(set, description))],
+         description = fct_reorder(description, ord),
+         a_description = str_wrap(a_description, 14)) |>
+  ggplot(aes(set, description, fill = log2_ratio)) +
+  geom_tile(color = "grey10", linewidth = 0.3) +
+  geom_point(data = \(d) filter(d, sig), shape = 16, size = 1.5) +
+  scale_fill_gradient2(low = "#542788", mid = "white", high = "#E08214", midpoint = 0,
+                       limits = c(-2, 2), oob = scales::squish, na.value = "grey88",
+                       name = "log2 observed /\nexpected") +
+  scale_x_discrete(labels = deframe(select(set_n, set, lab)), position = "top",
+                   expand = c(0, 0)) +
+  scale_y_discrete(expand = c(0, 0)) +
+  facet_grid(a_description ~ ., scales = "free_y", space = "free_y", switch = "y") +
+  labs(x = NULL, y = NULL) +
+  theme_minimal(base_size = 9) +
+  theme(panel.grid = element_blank(), strip.placement = "outside",
+        strip.text.y.left = element_text(angle = 0, face = "bold", hjust = 1),
+        axis.text = element_text(colour = "black"),
+        axis.text.x.top = element_text(size = 7))
+fig3b
+ggsave("figures/06_fig3B_class_kegg_enrichment.svg", fig3b, width = 7, height = 8)
+```
+
+> Fig 3B draft legend: Representation of KEGG level-B categories among taxon-specific functions in each occurrence class (log2 observed / expected, 0.5 pseudocount; orange, over-represented; purple, under-represented; values beyond +/-2 shown at 2). Black dots, BH q <= 0.05 (Fisher's exact test). Universe: all detected taxon-specific functions mapped to level B (all four classes).
+
+# 3. Lineages (Fig 4A, 4B, S5)
+
+Each lineage's own occurrence class uses the same rule as functions, applied to the lineage's summed expression.
+
+```{r lineages}
+#| message: true
+lin_class <- habitat_presence(unit_expression(paired, "cur_L4"), units, "cur_L4") |>
+  transmute(cur_L4, lineage_class = class,
+            occ_vent = n_vent / sum(units$habitat3 == "Vent"),
+            occ_bg = n_background / sum(units$habitat3 == "Background"))
+
+lineage <- pairs |>
+  summarise(n_fun = n(),
+            vent = sum(class == "vent_only"),
+            plume = sum(class == "plume_only"),
+            shared = sum(class == "shared"),
+            background = sum(class == "background_only"),
+            n_at_vent = sum(n_vent >= 1),
+            .by = c(cur_L4, taxon, cur_group)) |>
+  mutate(frac_at_vent = n_at_vent / n_fun) |>
+  left_join(lin_class, by = "cur_L4")
+
+count(lineage, lineage_class)
+# does a lineage's function count just follow how widely it occurs?
+lineage |> summarise(rho_nfun_occ_vent = cor(n_fun, occ_vent, method = "spearman"),
+                     rho_nfun_occ_bg = cor(n_fun, occ_bg, method = "spearman"))
+```
+
+```{r fig-4a}
+#| fig-width: 7
+#| fig-height: 5
+FIG4_LINEAGES <- c("Metamonada (unres.)", "Parablepharismea", "Anaeramoeba", "Dysnectes",
+                   "Spirotrichea", "Florideophyceae", "Euglenozoa")  # bold labels, from ALT_05b
+stopifnot(all(FIG4_LINEAGES %in% lineage$taxon))
+
+fig4a <- lineage |>
+  mutate(lab = if_else(taxon %in% FIG4_LINEAGES, taxon, NA_character_)) |>
+  ggplot(aes(n_fun, frac_at_vent)) +
+  geom_point(aes(fill = cur_group), shape = 21, size = 2, alpha = 0.85) +
+  ggrepel::geom_text_repel(aes(label = lab), fontface = "bold", size = 2.5,
+                           min.segment.length = 0, box.padding = 0.4, max.overlaps = Inf,
+                           na.rm = TRUE, seed = 1) +
+  scale_fill_manual(values = tax_color_metaT,
+                    breaks = intersect(SUPERGROUP_0_ordering, unique(lineage$cur_group)),
+                    name = NULL) +
+  scale_x_log10(labels = scales::label_comma()) +
+  scale_y_continuous(labels = scales::percent, limits = c(0, 1)) +
+  labs(x = "Detected taxon-specific functions per lineage (log10)",
+       y = "Share detected at >= 1 vent unit") +
+  theme_classic(base_size = 11) +
+  theme(panel.grid.major = element_line(colour = "grey90", linetype = "dashed"))
+fig4a
+ggsave("figures/06_fig4A_lineage_functions.svg", fig4a, width = 7, height = 5)
+```
+
+Who carries the vent and background functions: each lineage's share of the class's expression (vent functions: summed over vent units; background functions: summed over background units), against how often the lineage occurs in the other habitat.
+
+```{r carriers}
+#| message: true
+vent_units <- units$unit[units$habitat3 == "Vent"]
+bg_units   <- units$unit[units$habitat3 == "Background"]
+
+carriers <- pair_unit |>
+  inner_join(select(pairs, all_of(BY), class), by = BY) |>
+  filter((class == "vent_only" & unit %in% vent_units) |
+         (class == "background_only" & unit %in% bg_units)) |>
+  summarise(n_fun = n_distinct(ko_id), tpm = sum(tpm), .by = c(class, cur_L4)) |>
+  mutate(share = tpm / sum(tpm), .by = class) |>
+  left_join(distinct(lineage, cur_L4, taxon, cur_group, lineage_class, occ_vent, occ_bg),
+            by = "cur_L4") |>
+  mutate(occ_other = if_else(class == "vent_only", occ_bg, occ_vent))
+
+carrier_summary <- carriers |>
+  summarise(n_lineages = n(), n_fun = sum(n_fun), share = sum(share),
+            .by = c(class, lineage_class)) |>
+  arrange(class, desc(share))
+carrier_summary
+```
+
+```{r fig-4b}
+#| fig-width: 11
+#| fig-height: 5.5
+#| warning: false
+plot_carriers <- function(cl, x_lab) {
+  d <- filter(carriers, class == cl) |>
+    mutate(x = occ_other + withr::with_seed(1, runif(n(), -0.02, 0.02)),
+           lab = if_else(min_rank(desc(share)) <= 8 | taxon %in% FIG4_LINEAGES, taxon, NA),
+           face = if_else(taxon %in% FIG4_LINEAGES, "bold", "plain"))
+  pct_shared <- sum(d$share[d$lineage_class == "shared"])
+  ggplot(d, aes(x, share)) +
+    geom_point(aes(fill = lineage_class, size = n_fun), shape = 21, alpha = 0.85) +
+    ggrepel::geom_text_repel(aes(label = lab, fontface = face), size = 2.5,
+                             min.segment.length = 0, max.overlaps = Inf, na.rm = TRUE, seed = 1) +
+    scale_fill_manual(values = setNames(class_pal, CLASSES), labels = class_lab,
+                      limits = CLASSES, name = "Lineage class") +
+    scale_size(range = c(1.5, 10), trans = "sqrt", name = glue("{class_lab[[cl]]} functions")) +
+    guides(fill = guide_legend(order = 1, override.aes = list(size = 3))) +
+    scale_x_continuous(labels = scales::percent, limits = c(-0.05, 1.05)) +
+    scale_y_log10(labels = scales::label_percent(accuracy = 0.001, drop0trailing = TRUE),
+                  limits = range(carriers$share)) +
+    labs(title = glue("{class_lab[[cl]]} functions"),
+         subtitle = glue("Lineages found in both habitats carry {scales::percent(pct_shared, 0.1)}"),
+         x = x_lab, y = "Share of the class's expression (log10)") +
+    theme_classic(base_size = 11) +
+    theme(panel.grid.major = element_line(colour = "grey90", linetype = "dashed"))
+}
+fig4b <- plot_carriers("vent_only", "Lineage occupancy across background units") +
+  plot_carriers("background_only", "Lineage occupancy across vent units") +
+  plot_layout(nrow = 1, guides = "collect")
+fig4b
+ggsave("figures/06_fig4B_carriers.svg", fig4b, width = 11, height = 5.5)
+```
+
+```{r fig-s5}
+#| fig-width: 6
+#| fig-height: 10
+MIN_FUN_BARS <- 50   # lineages with fewer detected functions are left off (as in ALT_05b)
+figs5 <- lineage |>
+  filter(n_fun >= MIN_FUN_BARS) |>
+  pivot_longer(c(vent, plume, shared, background), names_to = "cl", values_to = "n") |>
+  mutate(cl = factor(cl, levels = c("vent", "plume", "shared", "background")),
+         taxon = fct_reorder(taxon, n_fun),
+         cur_group = factor(cur_group, levels = SUPERGROUP_0_ordering)) |>
+  ggplot(aes(n / n_fun, taxon, fill = cl)) +
+  geom_col(width = 0.8) +
+  scale_fill_manual(values = unname(class_pal), labels = unname(class_lab), name = NULL) +
+  scale_x_continuous(labels = scales::percent, expand = expansion(mult = c(0, 0.02))) +
+  facet_grid(cur_group ~ ., scales = "free_y", space = "free_y") +
+  labs(x = "Share of the lineage's detected functions", y = NULL) +
+  theme_minimal(base_size = 9) +
+  theme(panel.grid.major.y = element_blank(), legend.position = "top",
+        strip.text.y = element_text(angle = 0, hjust = 0, face = "bold"))
+figs5
+ggsave("figures/06_figS5_lineage_class_bars.svg", figs5, width = 6, height = 10)
+```
+
+# 4. Evidence of prokaryote origin
+
+From 05: a function carries **prokaryote-origin evidence** when >= 50% of its expression comes from transcripts with a prokaryotic seed ortholog (or a MAG gene id). They stay in every analysis and are labelled.
+
+```{r prok}
+prok_class <- pairs |>
+  count(class, origin) |>
+  mutate(frac = n / sum(n), .by = class)
+prok_class
+
+# Fisher test: is prokaryote-origin evidence more common among vent functions than the other classes?
+prok_tab <- with(pairs, table(vent = class == "vent_only",
+                              prok = origin == "prokaryote-origin evidence"))
+prok_test <- fisher.test(prok_tab)
+prok_test
+
+prok_lineage <- pairs |>
+  filter(class == "vent_only") |>
+  summarise(n_vent = n(), n_prok = sum(origin == "prokaryote-origin evidence"),
+            .by = c(taxon, cur_group)) |>
+  mutate(frac_prok = n_prok / n_vent) |>
+  arrange(desc(n_prok))
+head(prok_lineage, 15)
+
+prok_kegg <- pair_cat |>
+  inner_join(select(pairs, all_of(BY), origin), by = BY) |>
+  filter(class == "vent_only") |>
+  count(description, origin) |>
+  pivot_wider(names_from = origin, values_from = n, values_fill = 0) |>
+  arrange(desc(`prokaryote-origin evidence`))
+head(prok_kegg, 15)
+```
+
+# 5. Relative expression bubbles
+
+Bubble = a lineage's expression in a level-B category as a share of all protistan level-B-mapped expression in the unit, averaged over every unit of the habitat (absent = 0, each unit weighted equally). A KO in *n* categories splits its expression 1/*n*. Rows: the 20 lineages with the highest mean share across all units, plus all protists. Columns per category: Vent, Plume, Background.
+
+```{r bubbles}
+#| fig-width: 10
+#| fig-height: 8
+CORE_CATS <- c("Carbohydrate metabolism" = "Carbohydrate", "Amino acid metabolism" = "Amino acid",
+               "Energy metabolism" = "Energy", "Lipid metabolism" = "Lipid",
+               "Nucleotide metabolism" = "Nucleotide",
+               "Metabolism of cofactors and vitamins" = "Cofactors",
+               "Glycan biosynthesis and metabolism" = "Glycan",
+               "Metabolism of other amino acids" = "Other amino acids",
+               "Translation" = "Translation")
+N_BUBBLE_LINEAGES <- 20
+LOG_FLOOR <- 1e-4
+
+rel_unit <- pair_unit |>
+  inner_join(select(brite_map, ko_id, description, n_cat), by = "ko_id",
+             relationship = "many-to-many") |>
+  mutate(tpm = tpm / n_cat) |>
+  mutate(rel = tpm / sum(tpm), .by = unit) |>
+  filter(description %in% names(CORE_CATS)) |>
+  summarise(rel = sum(rel), .by = c(unit, cur_L4, description))
+
+top_lineages <- rel_unit |>
+  summarise(rel = sum(rel), .by = c(unit, cur_L4)) |>
+  complete(unit = units$unit, cur_L4, fill = list(rel = 0)) |>
+  summarise(rel = mean(rel), .by = cur_L4) |>
+  slice_max(rel, n = N_BUBBLE_LINEAGES) |>
+  left_join(distinct(lineage, cur_L4, taxon, cur_group), by = "cur_L4")
+
+bubble <- bind_rows(
+  rel_unit |> summarise(rel = sum(rel), .by = c(unit, description)) |>
+    mutate(cur_L4 = "All"),
+  filter(rel_unit, cur_L4 %in% top_lineages$cur_L4)) |>
+  complete(unit = units$unit, cur_L4, description, fill = list(rel = 0)) |>
+  left_join(select(units, unit, habitat3), by = "unit") |>
+  summarise(share = mean(rel), .by = c(habitat3, cur_L4, description)) |>
+  left_join(select(top_lineages, cur_L4, taxon, cur_group), by = "cur_L4") |>
+  mutate(taxon = coalesce(taxon, "All protists"), cur_group = coalesce(cur_group, "All"))
+
+row_order <- top_lineages |>
+  arrange(factor(cur_group, levels = SUPERGROUP_0_ordering), taxon) |> pull(taxon)
+offs <- setNames(c(-0.22, 0, 0.22), order_habitat3)
+
+fig_bubbles <- bubble |>
+  filter(share > 0) |>
+  mutate(share = pmax(share, LOG_FLOOR),
+         cat = factor(CORE_CATS[description], levels = CORE_CATS),
+         x = as.numeric(cat) + offs[as.character(habitat3)],
+         taxon = factor(taxon, levels = rev(c("All protists", row_order))),
+         group = factor(cur_group, levels = c("All", SUPERGROUP_0_ordering))) |>
+  ggplot(aes(x, taxon)) +
+  geom_point(aes(size = share, fill = habitat3), shape = 21, colour = "white", stroke = 0.3) +
+  facet_grid(group ~ ., scales = "free_y", space = "free_y", switch = "y") +
+  scale_size(range = c(0.3, 8), trans = "log10", limits = c(LOG_FLOOR, NA),
+             breaks = c(1e-4, 1e-3, 1e-2, 1e-1),
+             labels = scales::label_percent(accuracy = 0.01, drop0trailing = TRUE),
+             name = "Share of protistan\nexpression (log)") +
+  scale_fill_manual(values = color_habitat3, breaks = order_habitat3, name = NULL) +
+  scale_x_continuous(breaks = seq_along(CORE_CATS), labels = CORE_CATS,
+                     limits = c(0.5, length(CORE_CATS) + 0.5), expand = expansion(0),
+                     position = "top") +
+  labs(x = NULL, y = NULL) +
+  guides(fill = guide_legend(override.aes = list(size = 5), order = 1),
+         size = guide_legend(override.aes = list(fill = "grey55"), order = 2)) +
+  theme_minimal(base_size = 9) +
+  theme(axis.text.x.top = element_text(angle = 40, hjust = 0), panel.grid.minor = element_blank(),
+        strip.placement = "outside", strip.text.y.left = element_text(angle = 0, hjust = 1, face = "bold"))
+fig_bubbles
+ggsave("figures/06_bubbles_relative_expression.svg", fig_bubbles, width = 10, height = 8)
+```
+
+# Save
+
+```{r save}
+write_csv(null_tbl, "output-tables/06_null_summary.csv")
+write_csv(enrich, "output-tables/06_class_kegg_enrichment.csv")
+write_csv(lineage, "output-tables/06_lineage_classes.csv")
+write_csv(carriers, "output-tables/06_carriers.csv")
+write_csv(prok_class, "output-tables/06_prok_origin_by_class.csv")
+write_csv(bubble, "output-tables/06_bubbles_relative_expression.csv")
+```
+
+# QC
+
+```{r qc}
+stopifnot(
+  nrow(units) == 19,
+  sum(observed_all$n_observed_full_depth) == nrow(pairs),
+  all(abs(summarise(carriers, s = sum(share), .by = class)$s - 1) < 1e-9),
+  !anyNA(enrich$q),
+  # the all-protists row sums the lineage rows: each lineage <= community
+  all(bubble |> filter(taxon != "All protists") |>
+        left_join(filter(bubble, taxon == "All protists") |>
+                    select(habitat3, description, all = share), by = c("habitat3", "description")) |>
+        with(share <= all + 1e-12))
+)
+```
+
+```{r session-info}
+sessionInfo()
+```
