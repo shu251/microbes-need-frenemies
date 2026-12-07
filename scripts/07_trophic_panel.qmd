@@ -1,0 +1,424 @@
+---
+title: "07 - Trophic-mode panel: taxon-specific functions by class and lineage"
+date: last-modified
+---
+
+The trophic-mode gene panel (built by `00_build_gene_sets.R` and `00c_build_central_table.R`) scored with the 05 rules. Each panel gene x lineage is a **taxon-specific function** and gets the same occurrence class as in 05:
+
+| Class | Label | Meaning |
+|---|---|---|
+| `vent_only` | *vent* | detected at >= 1 vent unit, never in background (plume allowed) |
+| `plume_only` | *plume* | plume only |
+| `shared` | *shared* | vent or plume, and background |
+| `background_only` | *background* | background only |
+| `not_detected` | not detected | never detected |
+
+Sections:
+
+1. The panel (features per trophic mode).
+2. Panel taxon-specific functions by class, against all taxon-specific functions (05).
+3. **Fig S7**: class counts per panel gene (how many lineages carry it in each class).
+4. **Fig 5** (main): named genes and three panel groups, Alveolata and Excavata lineages. **Supplementary Fig 5**: every lineage.
+5. Panel expression by habitat (share of protistan expression).
+
+Panel genes are matched by KEGG KO; a gene with no KO is matched by Pfam, and a transcript counts only when all its Pfam domains belong to that gene (`feature_id = pfam:<domains>`). Transcripts with no KO are not in the paired table, so Pfam genes are scored on KO-carrying transcripts only (`QC_pfam_panel_check.R`). Descriptive; nothing here is tested.
+
+```{r setup}
+#| message: false
+#| warning: false
+source(if (file.exists("_setup.R")) "_setup.R" else "scripts/_setup.R")
+dir.create("figures", showWarnings = FALSE)
+```
+
+```{r params}
+PANEL_TABLE  <- "data/gene-lists/gene_candidates_central.csv"
+SETS_TABLE   <- "data/gene-lists/trophic_gene_sets.csv"
+EXPERIMENTAL <- "data/gene-lists/protist_phagotrophy_experimental.csv"
+TROPHIC_MODES <- c("Heterotrophy/phagotrophy", "Osmotrophy", "Symbiosis", "Parasitism")
+
+CLASSES   <- c("vent_only", "plume_only", "shared", "background_only")
+class_lab <- c(vent_only = "Vent", plume_only = "Plume", shared = "Shared",
+               background_only = "Background", not_detected = "Not detected")
+class_pal <- c(vent_only = "#7A1F45", plume_only = "#C08A2E", shared = "grey55",
+               background_only = "#1F5556", not_detected = "white")
+
+# Figure 4 lineages, bold on the Fig 5 x-axis
+FIG4_TAXA <- c("Anaeramoeba", "Metamonada (unres.)", "Parablepharismea", "Dysnectes",
+               "Spirotrichea", "Florideophyceae", "Euglenozoa")
+```
+
+# 1. The panel
+
+```{r panel}
+#| message: true
+panel_ref <- read_csv(PANEL_TABLE, show_col_types = FALSE) |>
+  filter(!is.na(subcategory), status != "unresolved", !is.na(feature_id))
+stopifnot(all(panel_ref$category %in% TROPHIC_MODES))
+
+panel_long <- panel_ref |>
+  distinct(feature_id, match_type, category, subcategory, gene) |>
+  mutate(category = factor(category, levels = TROPHIC_MODES))
+
+# a feature in two modes is drawn once, under heterotrophy/phagotrophy (dagger); tables keep both
+shared_key <- panel_ref |>
+  summarise(shared = any(shared_flag %in% TRUE), .by = feature_id) |>
+  mutate(primary_category = if_else(shared, "Heterotrophy/phagotrophy", NA_character_))
+
+# KEGG symbol for KOs whose panel label names a whole family
+ko_symbols <- read_lines("data/external/ko00001.keg") |>
+  str_subset("^D\\s+K\\d{5}") |>
+  str_match("^D\\s+(K\\d{5})\\s+([^;]+)") |>
+  as_tibble(.name_repair = ~ c("line", "feature_id", "symbols")) |>
+  distinct(feature_id, .keep_all = TRUE) |>
+  mutate(ko_symbol = map_chr(str_split(symbols, ",\\s*"),
+                             \(s) if (length(s) > 1 && str_detect(s[1], "^E\\d")) s[2] else s[1])) |>
+  select(feature_id, ko_symbol)
+multi_ko <- panel_ref |> filter(match_type == "ko") |> distinct(gene, feature_id) |>
+  filter(n() > 1, .by = gene) |> pull(feature_id) |> unique()
+
+panel_features <- panel_long |>
+  summarise(across(c(category, subcategory, gene),
+                   \(x) paste(sort(unique(as.character(x))), collapse = " | ")),
+            .by = c(feature_id, match_type)) |>
+  mutate(gene_short = str_remove(gene, " \\(.*$")) |>
+  left_join(ko_symbols, by = "feature_id") |>
+  mutate(gene_disp = if_else(feature_id %in% multi_ko & !is.na(ko_symbol),
+                             paste0(gene_short, ": ", ko_symbol), gene_short),
+         feature_lab = glue("{gene_disp} ({feature_id})")) |>
+  left_join(shared_key, by = "feature_id") |>
+  mutate(primary_category = coalesce(primary_category, category))
+
+# one row per feature x subcategory in its primary mode (for plotting)
+panel_plot <- panel_long |>
+  left_join(select(shared_key, feature_id, pc = primary_category), by = "feature_id") |>
+  filter(is.na(pc) | category == pc) |>
+  select(-pc)
+
+panel_long |>
+  summarise(n_features = n_distinct(feature_id), n_pfam = n_distinct(feature_id[match_type == "pfam"]),
+            n_subcategories = n_distinct(subcategory), .by = category) |>
+  complete(category, fill = list(n_features = 0L, n_pfam = 0L, n_subcategories = 0L))
+```
+
+# 2. Panel taxon-specific functions by class
+
+```{r detection}
+#| message: true
+paired <- load_paired()
+units  <- unit_table(paired)
+# unit totals from the FULL paired table, so panel rows share the 05 denominator
+unit_totals <- paired |>
+  mutate(unit = sample_unit) |>
+  summarise(unit_total = sum(scaledTPM) / first(n_reps), .by = c(unit, vent_bin, habitat3, field))
+
+pfam_genes <- panel_ref |> filter(match_type == "pfam") |> distinct(feature_id, pfam_name) |>
+  mutate(domains = str_split(pfam_name, ";"))
+pfam_key <- paired |>
+  distinct(PFAMs) |>
+  filter(!is.na(PFAMs), !PFAMs %in% c("", "-")) |>
+  mutate(feature_id = map_chr(PFAMs, \(p) {
+    d <- str_split_1(p, ",")
+    hit <- pfam_genes$feature_id[map_lgl(pfam_genes$domains, \(f) all(d %in% f))]
+    if (length(hit)) hit[1] else NA_character_
+  })) |>
+  filter(!is.na(feature_id))
+
+keep_cols <- c("sample_unit", "n_reps", "scaledTPM", "cur_group", "cur_L4")
+panel_rows <- bind_rows(
+  paired |> filter(ko_id %in% panel_features$feature_id[panel_features$match_type == "ko"]) |>
+    select(all_of(keep_cols), feature_id = ko_id),
+  paired |> inner_join(pfam_key, by = "PFAMs") |> select(all_of(keep_cols), feature_id))
+
+BY <- c("cur_L4", "feature_id")
+panel_ue <- unit_expression(panel_rows, BY, totals = unit_totals)
+panel_pairs <- habitat_presence(panel_ue, units, BY) |>
+  left_join(distinct(paired, cur_L4, cur_group), by = "cur_L4") |>
+  mutate(taxon = taxon_label_unique(cur_L4))
+
+# prokaryote-origin evidence from 05 (KO features only)
+pair_class_05 <- read_csv("output-tables/05_pair_class.csv", show_col_types = FALSE)
+panel_pairs <- panel_pairs |>
+  left_join(select(pair_class_05, cur_L4, feature_id = ko_id, class_05 = class, origin), by = BY)
+
+# KO features must match the 05 classes exactly (same rule, same table)
+chk <- filter(panel_pairs, !is.na(class_05))
+stopifnot(all(as.character(chk$class) == chk$class_05))
+message(glue("{nrow(chk)} panel KO pairs match 05 exactly"))
+
+count(panel_pairs, class)
+```
+
+Panel versus all taxon-specific functions: is the panel's class split different from the background of every function?
+
+```{r panel-vs-all}
+class_split <- bind_rows(
+  panel = count(filter(panel_pairs, class != "not_detected"), class),
+  all_functions = count(filter(pair_class_05, class != "not_detected"), class),
+  .id = "set") |>
+  mutate(class = factor(class, levels = CLASSES), frac = round(n / sum(n), 3), .by = set) |>
+  arrange(set, class)
+class_split
+
+panel_mode_class <- panel_pairs |>
+  filter(class != "not_detected") |>
+  inner_join(distinct(panel_plot, feature_id, category), by = "feature_id",
+             relationship = "many-to-many") |>
+  count(category, class) |>
+  mutate(frac = round(n / sum(n), 3), .by = category)
+panel_mode_class
+```
+
+# 3. Class counts per panel gene (Fig S7)
+
+For each panel gene: the number of lineages carrying it in each class. Grouped by trophic mode and subcategory (a gene in two subcategories appears in both).
+
+```{r fig-s7}
+#| fig-width: 8
+#| fig-height: 40
+gene_class <- panel_pairs |>
+  filter(class != "not_detected") |>
+  count(feature_id, class) |>
+  complete(feature_id = panel_features$feature_id, class = factor(CLASSES, levels = CLASSES),
+           fill = list(n = 0L)) |>
+  filter(class %in% CLASSES) |>
+  inner_join(distinct(panel_plot, feature_id, category, subcategory), by = "feature_id",
+             relationship = "many-to-many") |>   # one row per gene x subcategory (alias names collapsed)
+  left_join(select(panel_features, feature_id, feature_lab), by = "feature_id") |>
+  mutate(n_total = sum(n), .by = c(feature_id, subcategory))
+
+figs7 <- gene_class |>
+  filter(n_total > 0) |>
+  mutate(feature_lab = fct_reorder(feature_lab, n_total),
+         class = factor(class, levels = rev(CLASSES)),
+         mode = str_wrap(category, 12), subcategory = str_wrap(subcategory, 20)) |>
+  ggplot(aes(n, feature_lab, fill = class)) +
+  geom_col(width = 0.8) +
+  scale_fill_manual(values = class_pal, labels = class_lab[CLASSES], breaks = CLASSES, name = NULL) +
+  facet_grid(mode + subcategory ~ ., scales = "free_y", space = "free_y") +
+  labs(x = "Lineages carrying the gene", y = NULL) +
+  theme_minimal(base_size = 7) +
+  theme(legend.position = "top", panel.grid.major.y = element_blank(),
+        strip.text.y = element_text(angle = 0, hjust = 0), axis.text = element_text(colour = "black"))
+figs7
+ggsave("figures/07_figS7_panel_class_counts.svg", figs7, width = 8, height = 40, limitsize = FALSE)
+
+# panel genes never detected in any lineage
+setdiff(panel_features$feature_id, gene_class$feature_id[gene_class$n_total > 0])
+```
+
+# 4. Figure 5
+
+Each tile is one taxon-specific function, split on the diagonal (Sarah, 2026-12-07): **top-left = vent** (detected in >= 1 vent unit), **bottom-right = non-vent** (detected in >= 1 plume or background unit). A plume-only function fills the non-vent half only. A dot marks prokaryote-origin evidence (05). Under the >= 1-unit rule there is no "below threshold" state, so each half is present or not detected.
+
+```{r tile-helpers}
+burns_ids <- read_csv(SETS_TABLE, show_col_types = FALSE) |>
+  filter(set_source == "burns2018") |> distinct(ko_id) |> pull(ko_id)
+experimental_ids <- read_csv(EXPERIMENTAL, show_col_types = FALSE) |>
+  select(ko_id, pfam_acc) |>
+  pivot_longer(everything(), values_to = "id") |>
+  separate_longer_delim(id, ";") |>
+  mutate(id = str_squish(id)) |>
+  filter(!is.na(id), id != "") |> pull(id) |> unique()
+
+taxon_label_fun <- function(x) lapply(x, \(t) if (t %in% FIG4_TAXA) bquote(bold(.(t))) else t) |>
+  as.expression()
+
+# full taxon x feature grid (absence explicit)
+all_taxa <- distinct(paired, cur_L4, cur_group) |> mutate(taxon = taxon_label_unique(cur_L4))
+grid_all <- all_taxa |>
+  cross_join(select(panel_features, feature_id, feature_lab, gene_disp, ko_symbol, shared,
+                    primary_category)) |>
+  left_join(select(panel_pairs, all_of(BY), class, origin, n_vent, n_plume, n_background), by = BY) |>
+  mutate(class = factor(coalesce(as.character(class), "not_detected"), levels = CLASS_LEVELS),
+         across(c(n_vent, n_plume, n_background), \(x) coalesce(x, 0L)),
+         prok = origin %in% "prokaryote-origin evidence")
+
+grp_order <- function(g) c(intersect(SUPERGROUP_0_ordering, unique(g)), setdiff(unique(g), SUPERGROUP_0_ordering))
+
+split_pal <- c(vent = "#b74a70", nonvent = "#346D6E", none = "white")
+split_lab <- c(vent = "Vent (>= 1 vent unit)", nonvent = "Non-vent (>= 1 plume or background unit)",
+               none = "Not detected")
+
+plot_tiles <- function(df, row_col, facet_rows, base_size = 6) {
+  df <- df |>
+    mutate(in_vent = n_vent >= 1, in_nonvent = (n_plume + n_background) >= 1) |>
+    mutate(px = dense_rank(as.integer(taxon)), .by = cur_group) |>
+    mutate(py = dense_rank(as.integer(.data[[row_col]])), .by = all_of(facet_rows))
+  poly <- bind_rows(mutate(df, half = "vent",    key = if_else(in_vent, "vent", "none")),
+                    mutate(df, half = "nonvent", key = if_else(in_nonvent, "nonvent", "none"))) |>
+    mutate(tile_id = row_number()) |>
+    cross_join(tibble(v = 1:3)) |>
+    mutate(ox = if_else(half == "vent", c(-.5, -.5, .5)[v], c(-.5, .5, .5)[v]),
+           oy = if_else(half == "vent", c(-.5, .5, .5)[v], c(-.5, -.5, .5)[v]),
+           x = px + ox, y = py + oy)
+  ggplot() +
+    geom_tile(data = df, aes(taxon, .data[[row_col]]), fill = NA, colour = NA) +
+    geom_polygon(data = poly, aes(x, y, group = tile_id, fill = key), colour = "grey70", linewidth = 0.1) +
+    geom_point(data = filter(df, prok, in_vent | in_nonvent), aes(px, py), size = 0.4, colour = "black") +
+    scale_fill_manual(values = split_pal, labels = split_lab, breaks = names(split_pal), name = NULL) +
+    scale_x_discrete(labels = taxon_label_fun) +
+    facet_grid(rows = vars(.data[[facet_rows]]), cols = vars(cur_group),
+               scales = "free", space = "free", labeller = label_wrap_gen(18)) +
+    labs(x = NULL, y = NULL, title = "Vent (top left) | Non-vent = plume or background (bottom right)",
+         caption = "Black dot: prokaryote-origin evidence (>= 50% of expression from prokaryote-seeded transcripts; 05)") +
+    theme_minimal(base_size = base_size) +
+    theme(panel.grid = element_blank(), legend.position = "bottom",
+          axis.text = element_text(colour = "black"),
+          axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5),
+          strip.text.x = element_text(angle = 90, hjust = 0),
+          strip.text.y = element_text(angle = 0, hjust = 0))
+}
+```
+
+## Fig 5 (main): named genes, Alveolata and Excavata
+
+Rows: Sarah's named genes (2026-11-29) plus every gene in three panel groups. Lineages: Alveolata-* and Excavata with >= 1 selected gene detected; genes detected in no shown lineage are dropped.
+
+```{r fig5-main}
+#| fig-width: 10
+#| fig-height: 8
+#| message: true
+block_levels <- c("Cytoskeleton & motility", "Cathepsins L, F", "Cathepsin Z",
+                  "Lysosomal hydrolases", "Ca2+ signalling", "FA activation",
+                  "Stress chaperones", "Protease & nutrient salvage",
+                  "Host-symbiont metabolite exchange", "Hydrogen/anaerobic energy")
+named_features <- tribble(
+  ~feature_id, ~block,
+  "K07374", "Cytoskeleton & motility",  "K07375", "Cytoskeleton & motility",
+  "K10408", "Cytoskeleton & motility",  "K10413", "Cytoskeleton & motility",
+  "K01365", "Cathepsins L, F",          "K01373", "Cathepsins L, F",
+  "K08568", "Cathepsin Z",
+  "K01374", "Lysosomal hydrolases",     "K01366", "Lysosomal hydrolases",
+  "K01279", "Lysosomal hydrolases",     "K01135", "Lysosomal hydrolases",
+  "K12375", "Lysosomal hydrolases",
+  "K13412", "Ca2+ signalling",          "K01897", "FA activation",
+  "K03283", "Stress chaperones",        "K04079", "Stress chaperones")
+group_blocks <- c("Proteases and nutrient salvage"       = "Protease & nutrient salvage",
+                  "Nutrient salvage transporters"        = "Protease & nutrient salvage",
+                  "Host-symbiont metabolite exchange"    = "Host-symbiont metabolite exchange",
+                  "Hydrogen/anaerobic energy metabolism" = "Hydrogen/anaerobic energy",
+                  "Hydrogenosome-methanogen coupling"    = "Hydrogen/anaerobic energy")
+group_hits <- panel_long |>
+  filter(subcategory %in% names(group_blocks)) |>
+  mutate(block = group_blocks[subcategory]) |>
+  distinct(feature_id, block) |>
+  slice_head(n = 1, by = feature_id)
+
+selected <- bind_rows(named_features, anti_join(group_hits, named_features, by = "feature_id")) |>
+  left_join(select(panel_features, feature_id, ko_symbol), by = "feature_id") |>
+  mutate(symbol = coalesce(ko_symbol, str_remove(feature_id, "^pfam:")),
+         symbol = if_else(feature_id == "pfam:Fe_hyd_lg_C+Fe_hyd_SSU", "HYDA", symbol),
+         row_lab = paste0(symbol, " (", if_else(str_starts(feature_id, "pfam:"), "Pfam", feature_id), ")"))
+stopifnot(all(selected$feature_id %in% panel_features$feature_id))
+
+main_df <- grid_all |>
+  filter(str_starts(cur_group, "Alveolata") | cur_group == "Excavata") |>
+  inner_join(select(selected, feature_id, block, row_lab), by = "feature_id")
+kept_taxa <- main_df |> filter(class != "not_detected") |> distinct(cur_L4) |> pull()
+kept_feat <- main_df |> filter(class != "not_detected") |> distinct(feature_id) |> pull()
+message("Dropped (no lineage detected): ",
+        paste(selected$row_lab[!selected$feature_id %in% kept_feat], collapse = ", "))
+
+main_df <- main_df |>
+  filter(cur_L4 %in% kept_taxa, feature_id %in% kept_feat) |>
+  mutate(taxon = fct_reorder(taxon, class != "not_detected", .fun = sum, .desc = TRUE),
+         cur_group = factor(cur_group, levels = grp_order(cur_group)),
+         row_lab = factor(row_lab, levels = rev(unique(selected$row_lab[order(match(selected$block, block_levels))]))),
+         block = factor(block, levels = block_levels))
+message(glue("Fig 5 main: {n_distinct(main_df$feature_id)} genes x {n_distinct(main_df$cur_L4)} lineages"))
+
+fig5_main <- plot_tiles(main_df, "row_lab", "block", base_size = 7)
+fig5_main
+ggsave("figures/07_fig5_main.svg", fig5_main, width = 10, height = 8)
+```
+
+## Supplementary Fig 5: every lineage
+
+A: heterotrophy/phagotrophy genes detected in >= 3 lineages; B: osmotrophy, symbiosis and parasitism genes detected in >= 1 lineage (the old 06b row rules). Columns: every lineage with >= 1 shown gene detected, plus the Figure 4 lineages.
+
+```{r fig5-supp}
+#| fig-width: 22
+#| fig-height: 14
+supp_frame <- function(modes, min_taxa) {
+  df <- grid_all |> filter(primary_category %in% modes)
+  keep <- df |> filter(class != "not_detected") |> count(feature_id) |> filter(n >= min_taxa)
+  filter(df, feature_id %in% keep$feature_id)
+}
+supp_a <- supp_frame("Heterotrophy/phagotrophy", 3)
+supp_b <- supp_frame(c("Osmotrophy", "Symbiosis", "Parasitism"), 1)
+supp_taxa <- union(bind_rows(supp_a, supp_b) |> filter(class != "not_detected") |> distinct(cur_L4) |> pull(),
+                   all_taxa$cur_L4[all_taxa$taxon %in% FIG4_TAXA])
+taxon_levels <- bind_rows(supp_a, supp_b) |>
+  filter(cur_L4 %in% supp_taxa) |>
+  summarise(n = sum(class != "not_detected"), .by = taxon) |>
+  arrange(desc(n)) |> pull(taxon)
+
+prep_supp <- function(df) {
+  df |>
+    filter(cur_L4 %in% supp_taxa) |>
+    inner_join(distinct(panel_plot, feature_id, subcategory) |> slice_head(n = 1, by = feature_id),
+               by = "feature_id") |>
+    mutate(taxon = factor(taxon, levels = taxon_levels),
+           cur_group = factor(cur_group, levels = grp_order(cur_group)),
+           feature_lab = paste0(feature_lab, if_else(feature_id %in% experimental_ids, "*", ""),
+                                if_else(shared %in% TRUE, "†", "")),
+           feature_lab = fct_reorder(feature_lab, class != "not_detected", .fun = sum))
+}
+fig5_supp <- plot_tiles(prep_supp(supp_a), "feature_lab", "subcategory") +
+  theme(axis.text.x = element_blank()) +
+  plot_tiles(prep_supp(supp_b), "feature_lab", "subcategory") +
+  plot_layout(ncol = 1, guides = "collect",
+              heights = c(n_distinct(supp_a$feature_id), n_distinct(supp_b$feature_id))) +
+  plot_annotation(tag_levels = "A",
+                  caption = "* protist experimental phagotrophy gene; † also in another trophic mode") &
+  theme(legend.position = "bottom")
+fig5_supp
+ggsave("figures/07_fig5_supp_all_lineages.svg", fig5_supp, width = 22, height = 14)
+```
+
+# 5. Panel expression by habitat
+
+Share of protistan expression in panel genes, per subcategory: summed panel-gene TPM / unit total, mean over the units of each habitat (Vent / Plume / Background). A gene in two subcategories counts in both.
+
+```{r expression}
+#| fig-width: 8
+#| fig-height: 10
+panel_expr <- panel_ue |>
+  inner_join(distinct(panel_plot, feature_id, category, subcategory), by = "feature_id",
+             relationship = "many-to-many") |>
+  summarise(share = sum(share), .by = c(unit, habitat3, category, subcategory)) |>
+  complete(nesting(unit, habitat3), nesting(category, subcategory), fill = list(share = 0)) |>
+  summarise(mean_share = mean(share), .by = c(habitat3, category, subcategory))
+
+fig_expr <- panel_expr |>
+  mutate(subcategory = fct_reorder(subcategory, mean_share, .fun = sum),
+         habitat3 = factor(habitat3, levels = order_habitat3),
+         mode = str_wrap(category, 12)) |>
+  ggplot(aes(mean_share, subcategory, colour = habitat3)) +
+  geom_point(size = 2) +
+  scale_colour_manual(values = color_habitat3, name = NULL) +
+  scale_x_log10(labels = scales::label_percent(accuracy = 0.001, drop0trailing = TRUE)) +
+  facet_grid(mode ~ ., scales = "free_y", space = "free_y") +
+  labs(x = "Mean share of protistan expression (log10)", y = NULL) +
+  theme_bw(base_size = 8) +
+  theme(legend.position = "top", strip.text.y = element_text(angle = 0))
+fig_expr
+ggsave("figures/07_panel_expression_by_habitat.svg", fig_expr, width = 8, height = 10)
+```
+
+# Save
+
+```{r save}
+write_csv(panel_features, "output-tables/07_panel_features.csv")
+write_csv(select(panel_pairs, -class_05), "output-tables/07_panel_pairs.csv")
+write_csv(class_split, "output-tables/07_panel_vs_all_class_split.csv")
+write_csv(gene_class, "output-tables/07_panel_gene_class_counts.csv")
+main_df |> filter(class != "not_detected") |>
+  select(block, feature_id, row_lab, cur_group, taxon, cur_L4, class, n_vent, n_plume, n_background, prok) |>
+  write_csv("output-tables/07_fig5_main_pairs.csv")
+write_csv(panel_expr, "output-tables/07_panel_expression_by_habitat.csv")
+```
+
+```{r session-info}
+sessionInfo()
+```

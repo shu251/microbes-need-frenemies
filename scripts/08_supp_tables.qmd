@@ -1,0 +1,430 @@
+---
+title: "08 — Supplementary tables, one per Results section"
+author: "Hu Lab"
+date: last-modified
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    code-fold: show
+    df-print: paged
+---
+
+<!-- Overhaul 2026-12-07: rebuilt from scripts-archive/10-supplementary-tables.qmd.
+     Same rules (no new statistics; read, rename, join, stack only), remapped to the
+     outputs of the new chain 02-07 (+ extras 07x). Old 05/05b/06/07/08 tables are no
+     longer read. -->
+
+# What this script does
+
+Gathers the output tables the Results cite into **one supplementary workbook per Results
+section**. No new statistics: every value is read from a CSV an earlier script wrote. Only
+**rename**, **join**, **stack** and **pivot** happen here.
+
+| Results section | Figure | Table | Parts | Built from |
+|---|---|---|---|---|
+| B. Metatranscriptome overview | 1, S1, S2 | **Table S2** | a rank choice; b composition | 02, 03 |
+| C. Taxonomic and functional structure | 2, S3, S4 | **Table S3** | a PERMANOVA + PERMDISP; b ΔR²; c Procrustes; d envfit; e dbRDA; f category gradients; g composition PERMANOVA; h group and lineage Cliff's delta | 04 |
+| D. Vent vs. non-vent functions | 3 | **Table S4** | a KEGG level-B categories; b taxon-specific functions per occurrence class | 03, 05, 06 |
+| E. Lineages expressing vent functions | 4 | **Table S5** | a lineages; b carriers; c null model; d prokaryote-origin evidence | 05, 06 |
+| F. Trophic-mode panel | 5, S7 | **Table S6** | a panel genes; b panel vs. all functions; c expression by habitat; d per sample; e experimentally tested genes | 07, 07x |
+| E (long list) | 4 | **Data S1** | every detected taxon-specific function | 05 |
+
+Table S1 (libraries, accessions) already exists and is not built here.
+
+**Culling.** Each workbook's README says what each sheet holds and which figure already
+shows it. To drop a sheet, add its name to `DROP` and re-render.
+
+Outputs in `output-tables/supplementary/`: `Table_S2.xlsx` … `Table_S6.xlsx` (each with a
+README sheet), every sheet as CSV, and `Data_S1_taxon_specific_functions.csv.gz`.
+
+**Run order.** After 02–07 and `extras/07x` are current:
+`quarto render scripts/08_supp_tables.qmd` from the repo root.
+
+# Set up
+
+```{r setup}
+#| message: false
+#| warning: false
+source(if (file.exists("_setup.R")) "_setup.R" else "scripts/_setup.R")
+stopifnot("writexl is needed: install.packages('writexl')" = requireNamespace("writexl", quietly = TRUE))
+```
+
+```{r cull}
+DROP <- character(0)   # e.g. c("S3d", "S6e")
+```
+
+```{r paths}
+IN_DIR  <- "output-tables"
+OUT_DIR <- file.path(IN_DIR, "supplementary")
+dir.create(OUT_DIR, showWarnings = FALSE, recursive = TRUE)
+
+read_out <- function(name) {
+  path <- file.path(IN_DIR, paste0(name, ".csv"))
+  if (!file.exists(path)) stop(glue("{path} not found: re-render script {str_extract(name, '^[0-9]+x?')} first"))
+  read_csv(path, show_col_types = FALSE)
+}
+```
+
+The date each input was written; all should come from the same round of renders.
+
+```{r input-dates}
+inputs <- c("02_grain_curve", "02_resolution_by_depth",
+            "03_taxa_vent_vs_nonvent_group", "03_taxa_vent_vs_nonvent_L4",
+            "03_composition_kegg", "03_kegg_by_habitat",
+            "04_env_effects", "04_delta_r2", "04_procrustes_habitat_check", "04_q1_pcoa_envfit",
+            "04_q1_dbrda_summary", "04_q1_dbrda_per_variable", "04_q1_imputation_sensitivity",
+            "04_cog_category_gradient", "04_kegg_category_gradient",
+            "04_composition_permanova", "04_composition_group", "04_composition_taxon",
+            "05_pair_class", "05_null_counts",
+            "06_class_kegg_enrichment", "06_lineage_classes", "06_carriers", "06_prok_origin_by_class",
+            "07_panel_features", "07_panel_gene_class_counts", "07_panel_vs_all_class_split",
+            "07_panel_expression_by_habitat",
+            "07x_panel_ko_delta", "07x_panel_unit_depth", "07x_experimental_ko_detection")
+input_dates <- tibble(table = inputs,
+                      written = as.Date(file.mtime(file.path(IN_DIR, paste0(inputs, ".csv")))))
+input_dates
+```
+
+# Table S2 — Results B: overview (02, 03)
+
+**S2a.** Per taxonomic rank: share of scaledTPM resolved, and PERMANOVA R² for habitat
+(vent vs. non-vent) and vent field. `matrix`: all taxa, or taxa in ≥ 4 of 21 libraries.
+
+```{r s2a}
+s2a <- read_out("02_grain_curve") |>
+  filter(matrix %in% c("taxonomy", "taxonomy_prev")) |>
+  left_join(select(read_out("02_resolution_by_depth"), grain, resolved_frac_tpm), by = "grain") |>
+  transmute(rank = grain,
+            matrix = recode(matrix, taxonomy = "All taxa",
+                            taxonomy_prev = "Prevalence filtered (>= 4 of 21 libraries)"),
+            factor = recode(term, vent_bin = "Habitat (vent vs. non-vent)", field = "Vent field"),
+            n_taxa = n_features, permanova_R2 = R2, permanova_p = p, permdisp_p = dispersion_p,
+            resolved_share_tpm = resolved_frac_tpm) |>
+  arrange(matrix, factor, rank)
+s2a
+```
+
+**S2b.** Mean (SD) % of scaledTPM per unit, vent vs. non-vent (plume + background), for
+groups and class-level lineages.
+
+```{r s2b}
+s2b <- bind_rows(
+  read_out("03_taxa_vent_vs_nonvent_group") |> mutate(level = "Group", lineage = cur_group),
+  read_out("03_taxa_vent_vs_nonvent_L4") |> mutate(level = "Class (rank 4)", lineage = taxon_L4)
+) |>
+  transmute(level, group = cur_group, lineage,
+            vent_mean_pct, vent_sd_pct, nonvent_mean_pct, nonvent_sd_pct) |>
+  arrange(level, desc(vent_mean_pct))
+s2b
+```
+
+# Table S3 — Results C: taxonomic and functional structure (04)
+
+S3a–e share columns: `test`, `matrix`, `factor`, `subset`, `statistic`, `value`, `p`, `n`.
+
+```{r s3}
+env <- read_out("04_env_effects")
+s3a <- bind_rows(
+  env |> transmute(test = "PERMANOVA", matrix, factor = contrast, subset = "All units",
+                   statistic = "R2", value = R2, p, n = n_units),
+  env |> transmute(test = "PERMDISP", matrix, factor = contrast, subset = "All units",
+                   statistic = "dispersion test", value = NA_real_, p = dispersion_p, n = n_units))
+
+s3b <- read_out("04_delta_r2") |>
+  transmute(test = "Delta R2 (taxonomy - function)", matrix = "both",
+            factor = recode(term, vent_bin = "Habitat (vent vs. non-vent)", field = "Vent field"),
+            subset = glue("All units; 95% jackknife CI {round(ci_low, 3)} to {round(ci_high, 3)}"),
+            statistic = "Delta R2", value = delta_observed, p = NA_real_, n = 19)
+
+s3c <- read_out("04_procrustes_habitat_check") |>
+  transmute(test = "Procrustes", matrix = "taxonomy vs. function",
+            factor = glue("{k_axes} PCoA axes"), subset = test,
+            statistic = "r", value = procrustes_r, p, n = n_units)
+
+s3d <- read_out("04_q1_pcoa_envfit") |>
+  pivot_longer(c(p_free, p_within_field), names_to = "perm", values_to = "p") |>
+  transmute(test = "envfit", matrix = recode(level, ko = "function"), factor = variable,
+            subset = if_else(perm == "p_free", "Vent units",
+                             "Vent units; permutations within vent field"),
+            statistic = "r2", value = r2, p, n = 13)
+
+s3e <- bind_rows(
+  read_out("04_q1_dbrda_summary") |>
+    transmute(test = "dbRDA (full model)", matrix = recode(level, ko = "function"),
+              factor = glue("TEMP + pH + Mg; selected: {selected}"), subset = "Vent units",
+              statistic = "adj. R2", value = full_adjR2, p = global_p, n = 13),
+  read_out("04_q1_dbrda_per_variable") |>
+    pivot_longer(-c(level, variable), names_to = c(".value", "model"),
+                 names_pattern = "(adjR2|p)_(alone|given_field)") |>
+    transmute(test = "dbRDA (single variable)", matrix = recode(level, ko = "function"),
+              factor = variable,
+              subset = if_else(model == "alone", "Vent units", "Vent units; conditioned on vent field"),
+              statistic = "adj. R2", value = adjR2, p, n = 13),
+  read_out("04_q1_imputation_sensitivity") |>
+    transmute(test = "dbRDA (single variable)", matrix = recode(level, ko = "function"),
+              factor = variable, subset = "Vent units, imputed unit removed",
+              statistic = "adj. R2", value = adjR2_alone_no_imputed, p = p_alone_no_imputed,
+              n = n_units))
+
+s3a_e <- list(S3a = s3a, S3b = s3b, S3c = s3c, S3d = s3d, S3e = s3e) |>
+  map(\(df) mutate(df, across(c(factor, subset), as.character)))
+
+# S3f. Category x environmental variable Spearman scan (vent units), BH within family
+s3f <- bind_rows(
+  read_out("04_cog_category_gradient") |>
+    transmute(annotation = "COG", category = cog, description, variable,
+              rho, p_perm, q_bh, significant, n_kos, pct_tpm),
+  read_out("04_kegg_category_gradient") |>
+    transmute(annotation = "KEGG level B", category = as.character(kegg), description, variable,
+              rho, p_perm, q_bh, significant, n_kos, pct_tpm)) |>
+  arrange(q_bh)
+
+# S3g. Taxon composition PERMANOVA (rCLR Euclidean), vent vs. non-vent, group and class level
+s3g <- read_out("04_composition_permanova") |>
+  transmute(level = recode(grain, curated_group = "Group", class_level = "Class (rank 4)"),
+            n_taxa = n_features, permanova_R2 = R2, permanova_p = p, permdisp_p = dispersion_p)
+
+# S3h. Cliff's delta (vent focal, on rCLR) per group and per class-level lineage
+s3h <- bind_rows(
+  read_out("04_composition_group") |> mutate(level = "Group", lineage = cur_group),
+  read_out("04_composition_taxon") |> mutate(level = "Class (rank 4)", lineage = taxon)) |>
+  transmute(level, group = cur_group, lineage, cliffs_delta, perm95_threshold,
+            significant, abs_delta_ge_0.5 = enriched,
+            mean_share_vent = mean_share_Vent, mean_share_nonvent = `mean_share_Non-vent`,
+            occupancy_vent = occ_Vent, occupancy_nonvent = `occ_Non-vent`) |>
+  arrange(level, desc(abs(cliffs_delta)))
+s3g
+```
+
+# Table S4 — Results D: vent vs. non-vent functions (03, 05, 06)
+
+**S4a.** One row per KEGG level-B category (Figure 3):
+
+* Cliff's δ (vent vs. non-vent units) on rCLR and its tier (*, **, *** = above the 50th,
+  75th, 95th percentile of the permuted largest |δ|; only *** is significant). From 03.
+* Mean share of expression in vent and non-vent units. From 03.
+* Fisher test of each occurrence class of taxon-specific functions in the category
+  (universe = detected functions mapped to level B): observed `k_*`, expected `exp_*`,
+  log2 ratio `log2_*` and BH `q_*`. A negative log2 ratio is under-representation. From 06.
+
+```{r s4a}
+enrich_wide <- read_out("06_class_kegg_enrichment") |>
+  mutate(set = str_remove(set, "_only$")) |>
+  select(description, set, k, expected, log2_ratio, q) |>
+  pivot_wider(names_from = set, values_from = c(k, expected, log2_ratio, q),
+              names_glue = "{.value}_{set}") |>
+  rename_with(\(x) str_replace(x, "^expected_", "exp_")) |>
+  rename_with(\(x) str_replace(x, "^log2_ratio_", "log2_"))
+
+s4a <- read_out("03_composition_kegg") |>
+  left_join(select(read_out("03_kegg_by_habitat"), -a_description), by = "description") |>
+  left_join(enrich_wide, by = "description") |>
+  transmute(kegg_level_A = a_description, kegg_level_B = description,
+            cliffs_delta, delta_tier = replace_na(delta_stars, ""), significant, perm95_threshold,
+            mean_share_vent = mean_share_Vent, mean_share_nonvent = `mean_share_Non-vent`,
+            pick(starts_with(c("k_", "exp_", "log2_", "q_")))) |>
+  arrange(desc(cliffs_delta))
+s4a
+```
+
+**S4b.** Taxon-specific functions per occurrence class (Figure 3B totals).
+
+```{r s4b}
+pair_class <- read_out("05_pair_class")
+s4b <- pair_class |>
+  count(class, name = "n_taxon_specific_functions") |>
+  mutate(class = factor(class, levels = CLASS_LEVELS)) |> arrange(class) |>
+  mutate(class = as.character(class))
+s4b
+```
+
+# Table S5 — Results E: lineages (05, 06)
+
+**S5a.** One row per class-level lineage: taxon-specific functions in each occurrence
+class, how many were detected at a vent unit (`frac_at_vent`, Figure 4A), the lineage's
+own class (summed lineage expression, ≥ 1-unit rule) and its occupancy.
+
+```{r s5a}
+s5a <- read_out("06_lineage_classes") |>
+  transmute(group = cur_group, lineage = taxon, lineage_class,
+            n_functions = n_fun, n_vent = vent, n_plume = plume, n_shared = shared,
+            n_background = background, n_detected_at_vent = n_at_vent, frac_at_vent,
+            occupancy_vent = occ_vent, occupancy_background = occ_bg) |>
+  arrange(desc(n_functions))
+s5a
+```
+
+**S5b.** Carriers (Figure 4B–C): each lineage's share of vent-function expression at vent
+units and of background-function expression at background units.
+
+```{r s5b}
+s5b <- read_out("06_carriers") |>
+  transmute(function_class = class, group = cur_group, lineage = taxon, lineage_class,
+            n_functions = n_fun, tpm, share_of_class_expression = share,
+            occupancy_vent = occ_vent, occupancy_background = occ_bg,
+            occupancy_other = occ_other) |>
+  arrange(function_class, desc(share_of_class_expression))
+s5b
+```
+
+**S5c.** Null model: observed functions per class vs. 2,000 random vent/plume/background
+labelings within field (main run drops the shallowest unit; `all_units` = sensitivity).
+
+```{r s5c}
+s5c <- read_out("05_null_counts") |>
+  filter(class != "not_detected") |>
+  transmute(run, subsample_depth = depth, n_labelings, class, observed, null_median,
+            null_q05, null_q95, p_more_than_null = p_greater, p_fewer_than_null = p_less)
+s5c
+```
+
+**S5d.** Prokaryote-origin evidence by occurrence class (≥ 50% of a function's TPM from
+prokaryote-seeded transcripts).
+
+```{r s5d}
+s5d <- read_out("06_prok_origin_by_class") |>
+  transmute(class, seed_origin = origin, n_functions = n, frac_of_class = frac)
+s5d
+```
+
+# Table S6 — Results F: trophic-mode panel (07, 07x)
+
+**S6a.** One row per panel gene (KO or Pfam): mode, subcategory, taxon-specific functions
+per class (Figure S7), and Cliff's δ ranking from 07x (descriptive).
+
+```{r s6a}
+class_wide <- read_out("07_panel_gene_class_counts") |>
+  distinct(feature_id, class, n) |>   # one row per gene x class (07 repeats rows per subcategory/name)
+  mutate(n_total = sum(n), .by = feature_id) |>
+  pivot_wider(names_from = class, values_from = n, names_prefix = "n_", values_fill = 0)
+
+s6a <- read_out("07_panel_features") |>
+  left_join(class_wide, by = "feature_id") |>
+  left_join(select(read_out("07x_panel_ko_delta"), feature_id, delta_vent, n_vent_lineages),
+            by = "feature_id") |>
+  transmute(feature_id, match_type, gene = gene_disp, mode = category, primary_mode = primary_category,
+            subcategory, n_lineages = replace_na(n_total, 0L),
+            pick(any_of(paste0("n_", CLASS_LEVELS[CLASS_LEVELS != "not_detected"]))),
+            cliffs_delta_vent = delta_vent) |>
+  mutate(across(starts_with("n_"), \(x) replace_na(x, 0L))) |>
+  arrange(primary_mode, subcategory, gene)
+s6a
+```
+
+**S6b.** Panel vs. all taxon-specific functions: count and share per class.
+
+```{r s6b}
+s6b <- read_out("07_panel_vs_all_class_split") |> rename(n_functions = n, frac_of_set = frac)
+s6b
+```
+
+**S6c.** Mean share of protist expression per panel subcategory by habitat.
+
+```{r s6c}
+s6c <- read_out("07_panel_expression_by_habitat") |>
+  transmute(habitat = habitat3, mode = category, subcategory, mean_share) |>
+  arrange(mode, subcategory, habitat)
+```
+
+**S6d.** Per unit: panel genes detected and their share of all KOs detected (07x).
+
+```{r s6d}
+s6d <- read_out("07x_panel_unit_depth") |>
+  transmute(sample = unit, habitat = habitat3, field, mode = category,
+            n_panel_detected, n_KOs_detected = n_ko_detected,
+            panel_share_of_detected_KOs = frac_of_detected_kos)
+```
+
+**S6e.** Experimentally tested phagotrophy genes and where they were detected (07x).
+
+```{r s6e}
+s6e <- read_out("07x_experimental_ko_detection")
+s6e
+```
+
+# Data S1 — all detected taxon-specific functions (05)
+
+```{r data-s1}
+data_s1 <- pair_class |>
+  filter(class != "not_detected") |>
+  transmute(group = cur_group, lineage = taxon, ko_id, class,
+            n_vent_units = n_vent, n_plume_units = n_plume, n_background_units = n_background,
+            n_fields, mean_share_vent, mean_share_plume, mean_share_background,
+            seed_origin = origin)
+```
+
+# Write
+
+```{r write}
+parts <- c(list(S2a = s2a, S2b = s2b), s3a_e, list(S3f = s3f, S3g = s3g, S3h = s3h),
+           list(S4a = s4a, S4b = s4b),
+           list(S5a = s5a, S5b = s5b, S5c = s5c, S5d = s5d),
+           list(S6a = s6a, S6b = s6b, S6c = s6c, S6d = s6d, S6e = s6e))
+
+readme <- tribble(
+  ~sheet, ~contents, ~on_figure, ~source,
+  "S2a", "PERMANOVA R2 and resolved share of expression per taxonomic rank", "Figure S2", "02_grain_curve; 02_resolution_by_depth",
+  "S2b", "Mean (SD) % of expression per group and class lineage, vent vs. non-vent", "Figure 1", "03_taxa_vent_vs_nonvent_group; 03_taxa_vent_vs_nonvent_L4",
+  "S3a", "PERMANOVA and PERMDISP, habitat and vent field", "Figure 2", "04_env_effects",
+  "S3b", "Delta R2 (taxonomy - function), jackknife CI", "Figure S3A", "04_delta_r2",
+  "S3c", "Procrustes r, 2-4 axes: all, vents only, habitat removed", "Figure S3B", "04_procrustes_habitat_check",
+  "S3d", "envfit on vent PCoA", "Figure 2 (arrows)", "04_q1_pcoa_envfit",
+  "S3e", "dbRDA: full model, single variables, imputation check", "none", "04_q1_dbrda_summary; 04_q1_dbrda_per_variable; 04_q1_imputation_sensitivity",
+  "S3f", "COG and KEGG category x variable Spearman scan", "Figure S4 (top hit)", "04_cog_category_gradient; 04_kegg_category_gradient",
+  "S3g", "Taxon composition PERMANOVA/PERMDISP (rCLR), group and class level", "none", "04_composition_permanova",
+  "S3h", "Cliff's delta vent vs. non-vent per group and class-level lineage", "04 supplementary figures", "04_composition_group; 04_composition_taxon",
+  "S4a", "KEGG level-B: Cliff's delta, mean share, Fisher enrichment by occurrence class", "Figure 3A-B", "03_composition_kegg; 03_kegg_by_habitat; 06_class_kegg_enrichment",
+  "S4b", "Taxon-specific functions per occurrence class", "Figure 3B", "05_pair_class",
+  "S5a", "Lineages: functions per class, fraction detected at vents, lineage class", "Figure 4A", "06_lineage_classes",
+  "S5b", "Carriers of vent and background functions", "Figure 4B-C", "06_carriers",
+  "S5c", "Null model: observed vs. permuted class counts (main + all-units runs)", "none", "05_null_counts",
+  "S5d", "Prokaryote-origin evidence by class", "Figure 5 (dots)", "06_prok_origin_by_class",
+  "S6a", "Panel genes: mode, subcategory, functions per class, Cliff's delta", "Figure 5, Figure S7", "07_panel_features; 07_panel_gene_class_counts; 07x_panel_ko_delta",
+  "S6b", "Panel vs. all functions, class split", "none", "07_panel_vs_all_class_split",
+  "S6c", "Panel expression share by habitat and subcategory", "none", "07_panel_expression_by_habitat",
+  "S6d", "Panel genes detected per unit", "none", "07x_panel_unit_depth",
+  "S6e", "Experimentally tested phagotrophy genes", "none", "07x_experimental_ko_detection"
+) |>
+  mutate(table = str_extract(sheet, "^S[0-9]+"),
+         newest_input_written = max(input_dates$written))
+stopifnot(setequal(readme$sheet, names(parts)))
+
+keep <- setdiff(names(parts), DROP)
+readme |> filter(sheet %in% keep) |> split(~table) |>
+  iwalk(\(rd, tbl) writexl::write_xlsx(c(list(README = select(rd, -table)), parts[rd$sheet]),
+                                       file.path(OUT_DIR, glue("Table_{tbl}.xlsx"))))
+iwalk(parts[keep], \(df, nm) write_csv(df, file.path(OUT_DIR, glue("Table_{nm}.csv"))))
+write_csv(data_s1, file.path(OUT_DIR, "Data_S1_taxon_specific_functions.csv.gz"))
+message(glue("Wrote {n_distinct(str_extract(keep, '^S[0-9]+'))} workbooks ({length(keep)} sheets) to {OUT_DIR}"))
+```
+
+# QC
+
+Checks against values in the overhaul outputs (2026-12-07 render). If a check fails after a
+re-render, update the number here and in the Results text together.
+
+```{r qc}
+near2 <- \(x, y, tol = 0.002) isTRUE(all(abs(x - y) < tol))
+stopifnot(
+  # S2a: rank 4, 263 taxa
+  any(s2a$rank == 4 & s2a$n_taxa == 263),
+  # S3a: habitat PERMANOVA R2 0.124 (taxonomy), 0.120 (function)
+  near2(s3a$value[s3a$test == "PERMANOVA" & s3a$matrix == "taxonomy" & s3a$factor == "Vent vs. non-vent"], 0.124),
+  near2(s3a$value[s3a$test == "PERMANOVA" & s3a$matrix == "function" & s3a$factor == "Vent vs. non-vent"], 0.120),
+  # S3f: 1 significant COG test
+  sum(s3f$significant[s3f$annotation == "COG"]) == 1,
+  # S4a: translation only significant category, delta 0.85
+  sum(s4a$significant) == 1, s4a$kegg_level_B[s4a$significant] == "Translation",
+  near2(s4a$cliffs_delta[s4a$significant], 0.846, 0.001),
+  # S4b: class counts
+  identical(s4b$n_taxon_specific_functions, c(5176L, 5634L, 9146L, 11159L, 14353L)),
+  # S5b: carrier shares sum to 1 per class; S5a 253 lineages
+  near2(summarise(s5b, s = sum(share_of_class_expression), .by = function_class)$s, 1, 1e-6),
+  nrow(s5a) == 253,
+  # S6a: 320 panel genes, one row each
+  nrow(s6a) == 320, !anyDuplicated(s6a$feature_id),
+  # Data S1: all detected functions
+  nrow(data_s1) == 31115
+)
+```
