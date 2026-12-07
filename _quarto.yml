@@ -3,7 +3,7 @@ project:
   output-dir: docs          # GitHub Pages: serve from /docs on main
   execute-dir: project      # every path in the qmds is project-root-relative
   render:                   # explicit list: ARCHIVE/, _to_delete/, .discard/ never render
-    - index.qmd                 # 05-08 of the new chain are added as they are built (2026-12 overhaul)
+    - index.qmd                 # 08 and scripts/extras/ render by name (2026-12 overhaul)
     - scripts/01_metat-analysis-eukrhythmic.qmd
     - scripts/02_taxonomy_grain_ladder.qmd
     - scripts/03_metat-data-overview.qmd
@@ -16,7 +16,7 @@ project:
 # RENDER FROM THE PROJECT ROOT, NOT FILE BY FILE.
 #
 #   quarto render                          # whole site -> docs/
-#   quarto render scripts/06-trophic-mode-panel.qmd --to html   # one doc, still -> docs/
+#   quarto render scripts/06_vent_signature.qmd --to html   # one doc, still -> docs/
 #
 # `output-dir: docs` above is a PROJECT setting. RStudio's Render button (and a
 # bare `quarto render <file>.qmd` run from inside scripts/) renders the single
@@ -28,12 +28,13 @@ project:
 # If you must use the RStudio button, use the Build pane's "Render Website"
 # rather than "Render", or run `quarto render` in the Terminal at the root.
 #
-# Order for the presence/absence chain: 05 -> 05b -> 06 -> 07 (05b reads 05's
-# tables; 06 reads 05 and 05b tables, incl. 05b_taxon_ko_pairs.csv.gz; 07 reads 05 tables only).
-# Prerequisite for 06/07: run `Rscript scripts/00_build_gene_sets.R` first
+# Order (2026-12 overhaul): 02 -> 03 -> 04 -> 05 -> 06 -> 07, then 08 by name.
+# 02 writes data/processed/paired_L4.RData (read by 03-08); 05 writes
+# output-tables/05_pair_class.csv (read by 06-08). 08 (supp tables) and
+# scripts/extras/ (04x, 06x, 07x) are not in the render list: render them by name.
+# Prerequisite for 07: run `Rscript scripts/00_build_gene_sets.R` first
 # if any curated gene list or data/gene-lists/kegg_levelC_curation.csv has changed.
-# It writes trophic_mode_panel.csv and trophic_gene_sets.csv in data/gene-lists/.
-# The KEGG curation sheet also feeds read_brite_level_b() (04, 05, 05b, 06). A change
+# The KEGG curation sheet also feeds read_brite_level_b() (03, 06). A change
 # to it or to R/ does not re-trigger freeze: render those documents by name.
 # ---------------------------------------------------------------------------
 

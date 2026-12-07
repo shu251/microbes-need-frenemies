@@ -1,9 +1,24 @@
 # Microbes Need Frenemies
 
-Last updated _September 2026_
+Last updated _December 2026_
 
-Descriptions and code for metatranscriptome analysis related to project "Microbes need frenemies"
+Code for the metatranscriptome analysis in "Microbes need frenemies": microeukaryotes in vent fluid, plume and background seawater at Gorda Ridge, Von Damm and Piccard.
 
+## Analysis layout (2026-12 overhaul)
+
+| Folder | What it holds |
+|---|---|
+| `scripts/` | The analysis chain, 00–08 (Quarto notebooks; see `index.qmd` for the question each answers) |
+| `scripts/extras/` | Analyses outside the chain (04x, 06x, 07x), rendered by name |
+| `scripts-archive/` | Pre-overhaul scripts, kept for reference; they do not run against the new helpers |
+| `R/` | Helpers: `data.R`, `taxonomy.R`, `presence.R`, `kegg.R`, `stats.R`; `R/hprc/` = HPRC import scripts |
+| `config/` | `params.yml` (every threshold) and `sample_metadata.csv` |
+| `tests/testthat/` | Unit tests for the helpers: `testthat::test_dir("tests/testthat")` |
+| `docs/` | Rendered site (GitHub Pages) |
+
+Not tracked: `data/` (large RData), `output-tables/`, `figures/`.
+
+Render order: 02 → 03 → 04 → 05 → 06 → 07 → 08, from the project root (`quarto render`, then `quarto render scripts/08_supp_tables.qmd`). 02 writes `data/processed/paired_L4.RData`, which every later script reads; 05 writes `output-tables/05_pair_class.csv`, which 06–08 read.
 
 ## Eukrhythmic
 
@@ -25,14 +40,9 @@ python submit/eukrhythmic all
 
 ## Files and scripts needed
 
-
 1. `R/hprc/01_create_samplelist_HPRC.R`
 2. `R/hprc/02_run_tximport_HPRC.R`
 3. `R/hprc/03_compile_dfs_HPRC.R`
-
-
-
-
 
 ## Local & remote workflow for data analysis
 
@@ -55,10 +65,9 @@ Uploaded to a local staging area where you can render (For quarto github page) a
 git push
 ```
 
-
 ### Make changes remotely
 
-First make sure local repo and remote are up to date. 
+First make sure local repo and remote are up to date.
 
 ```
 git pull

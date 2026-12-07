@@ -5,47 +5,49 @@ author: "Hu Lab"
 date: last-modified
 ---
 
-Microeukaryote metatranscriptomes from low-temperature diffuse vent fluids and non-vent seawater at Gorda Ridge and the Von Damm and Piccard vent fields (Mid-Cayman Rise).
+Microeukaryote metatranscriptomes from low-temperature diffuse vent fluids, plume and background seawater at Gorda Ridge and the Von Damm and Piccard vent fields (Mid-Cayman Rise).
 
 ## Pipeline
 
+Render in this order. 02 builds the shared data table that every later notebook reads; 05 builds the taxon-specific function table that 06–08 read.
+
 | Step | Notebook | Question | Key outputs |
 |---|---|---|---|
+| 00 | `scripts/00_build_gene_sets.R`, `scripts/00c_build_central_table.R` (scripts, not notebooks) | Build the KO gene lists and the central trophic-panel table | `data/gene-lists/*.csv` |
 | 01 | [eukrhythmic → tximport](scripts/01_metat-analysis-eukrhythmic.qmd) | Import (runs on HPRC; shown, not executed) | `frenemies-longdfs-gr-mcr.RData` |
-| 02 | [Curation + taxonomic grain](scripts/02_taxonomy_grain_ladder.qmd) | Curate taxonomy and write the handoff table; does the habitat signal depend on taxonomic resolution? | `long_frenemies_annot_tax.RData`, `02_grain_curve.csv`, `02_resolution_by_depth.csv` |
-| 03 | [Data overview](scripts/03_metat-data-overview.qmd) | Sample metadata, pairwise Euclidean distance, curated-group composition per unit | Table 1, Table S1 |
-| 04 | [Taxonomy vs. function](scripts/04_taxonomy_vs_function.qmd) | Part 1: does habitat structure taxonomy more than expressed function, and are they coupled? Part 2: which vent geochemical variables track taxonomic and functional structure (dbRDA + PCoA/envfit), and which functional categories shift along that gradient? | `04_env_effects.csv`, `04_delta_r2.csv`, `04_procrustes*.csv`, `04_q1_*.csv`, `04_cog_*.csv`, `04_kegg_category_*.csv` |
-| 05 | [Vent vs. non-vent signatures](scripts/05-vent-nonvent-signatures.qmd) | Which taxa and KOs belong to each habitat? | `05_*.csv` |
-| 05b | [Lineage profiles](scripts/05b-lineage-profiles.qmd) | Which lineages express each KO in each habitat, and do the same lineages express a function in both habitats? | `05b_*.csv`, `05b_taxon_ko_pairs.csv.gz` |
-| 06 | [Trophic-mode panel](scripts/06-trophic-mode-panel.qmd) | Which class-level (L4) taxa carry each trophic-mode panel gene (heterotrophy/phagotrophy, osmotrophy, symbiosis, parasitism) at vents, at non-vents, and across all samples, and do symbiotic or parasitic lineages differ from free-living relatives? | `06_*.csv` |
-| 07 | [Panel KOs on the ranking](scripts/07-panel-on-ranking.qmd) | Where does each panel KO sit on the vent vs. non-vent ranking (descriptive; set-level fgsea tests removed 2026-11-10)? | `07_panel_ko_delta.csv` |
+| 02 | [Curation + taxonomic grain](scripts/02_taxonomy_grain_ladder.qmd) | Curate taxonomy and write the shared table; does the habitat signal depend on taxonomic resolution? | `long_frenemies_annot_tax.RData`, `paired_L4.RData`, `02_*.csv` |
+| 03 | [Data overview](scripts/03_metat-data-overview.qmd) | Metadata, distances between units, composition per unit; KEGG level-B composition and the translation contrast (Fig 3A) | `03_*.csv` |
+| 04 | [Taxonomy vs. function](scripts/04_taxonomy_vs_function.qmd) | Does habitat structure taxonomy more than expressed function, and are they coupled? Which vent variables track them (dbRDA, envfit)? Which lineages differ between vent and non-vent (taxon PERMANOVA, Cliff's delta)? | `04_*.csv` |
+| 05 | [Taxon-specific functions](scripts/05_pairs.qmd) | Detection (≥ 1 unit), occurrence classes (vent / plume / shared / background), prokaryote-origin evidence, depth-thinned null | `05_pair_class.csv`, `05_null_counts.csv` |
+| 06 | [Vent signature](scripts/06_vent_signature.qmd) | Which KEGG categories are over-represented among vent functions (Fig 3B)? Which lineages carry them (Fig 4)? Relative expression by habitat | `06_*.csv` |
+| 07 | [Trophic panel](scripts/07_trophic_panel.qmd) | Where do trophic-mode panel genes fall among the occurrence classes (Fig 5, Fig S7)? | `07_*.csv` |
+| 08 | `scripts/08_supp_tables.qmd` (not on the site) | Supplementary Tables S2–S6 and Data S1, read from the tables above | `output-tables/supplementary/` |
 
-## Git page site build
+**Extras** (`scripts/extras/`, outside the chain, render by name): `04x` COG/KEGG category scan along the vent gradient (not in the paper); `06x` flagged analyses (KEGG shift decomposition, lineage turnover, Excavata energy KOs, leading lineages, low-repertoire lineages, leave-one-field-out check); `07x` panel supplement (detection vs depth, experimentally tested genes, lineage pools, Cliff's delta ranking).
 
-Render from project root, so `output-dir: docs` applies:
+Old scripts (pre-2026-12 overhaul) are in `scripts-archive/` and do not run against the new helpers.
+
+## Build the site
+
+Render from the project root so `output-dir: docs` applies:
 
 ``` bash
 # Rebuild gene sets only if a curated gene list or the KEGG curation sheet changes.
 # Rscript scripts/00_build_gene_sets.R
-quarto render
+quarto render                                   # 01-07 -> docs/
+quarto render scripts/08_supp_tables.qmd        # supplementary tables
+quarto render scripts/extras/06x_flagged_review.qmd   # any extra, by name
 ```
-Rendering a single `.qmd` with RStudio's **Render** button bypasses the project context and drops the HTML next to the notebook instead of into `docs/`. Use the Build pane's **Render Website**, or `quarto render` in the Terminal.
-
-## Prerequisite script (not a notebook)
-
-`scripts/00_build_gene_sets.R` builds every KO gene list in one pass:
-
-- **Trophic-mode panel:** compiles the curated lists (`marker_panel_expansion_candidates.csv`, `phagotrophy_genes_protists_1.csv`, `het_panel_new_rows_v3_20261107.csv`, `symbiosis_parasitism_genes_protists_20261108.csv`) onto KEGG KO, with Pfam where no KO exists, and writes `data/gene-lists/trophic_mode_panel.csv`.
-- **Trophic gene sets:** KEGG level-C pathways, Burns et al. 2018 trophic-mode families, and experimentally supported protist phagotrophy genes, written to `data/gene-lists/trophic_gene_sets.csv`.
-
-KEGG pathways throughout are restricted to those marked TRUE in `data/gene-lists/kegg_levelC_curation.csv`, which records which level-C maps are appropriate for protists (prokaryote-, plant-, animal- and virus-specific maps dropped).
+RStudio's **Render** button bypasses the project context and drops the HTML next to the notebook. Use the Build pane's **Render Website**, or `quarto render` in the Terminal.
 
 ## Terms
 
-- *Parameters*: `config/params.yml`
-- *Taxonomic grain*: rank 4.
-- *Distance*: robust Aitchison (rclr with zeros kept, no imputation) + Euclidean
-- *Biological unit*: sample unit (replicate libraries averaged, zeros counted).
-
-### Last updated
-_September 2026_
+- *Parameters*: `config/params.yml` (every threshold lives there).
+- *Helpers*: `R/data.R`, `R/taxonomy.R`, `R/presence.R`, `R/kegg.R`, `R/stats.R`; tests in `tests/testthat/`.
+- *Taxonomic grain*: rank 4 (class-level lineage).
+- *Taxon-specific function*: one KO within one lineage; *transcripts* are summed into it per sample unit.
+- *Sample unit*: replicate libraries averaged (zeros counted).
+- *Detected*: ≥ 1 scaledTPM and ≥ 10 per million of the unit's expression.
+- *Occurrence classes*: vent (≥ 1 vent unit, never background; plume allowed), plume (plume only), shared (vent or plume, and background), background (background only).
+- *Distance*: robust Aitchison (rclr with zeros kept) + Euclidean.
+- *Community analyses* (02–04): plume grouped with background as non-vent.

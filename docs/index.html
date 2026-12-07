@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="author" content="Hu Lab">
-<meta name="dcterms.date" content="2026-10-25">
+<meta name="dcterms.date" content="2026-12-07">
 
 <title>Frenemies: microeukaryote metatranscriptomes at deep-sea hydrothermal vents – Frenemies metaT</title>
 <style>
@@ -210,32 +210,20 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./scripts/05-vent-nonvent-signatures.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">05 — Vent and non-vent signatures</span></a>
+  <a href="./scripts/05_pairs.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">05 - Taxon-specific functions: detection, habitat classes and the depth-thinned null</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./scripts/05b-lineage-profiles.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">05b — Lineage-resolved function</span></a>
+  <a href="./scripts/06_vent_signature.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">06 - Vent signature of taxon-specific functions</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./scripts/06-heterotrophy.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">06 — Where and among which taxa vent functions are expressed</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="./scripts/06b-trophic-lineages.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">06b — Trophic signatures in protist lineages</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="./scripts/07-fgsea-enrichment.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">07 — fgsea: what’s enriched among vent-associated KOs</span></a>
+  <a href="./scripts/07_trophic_panel.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">07 - Trophic-mode panel: taxon-specific functions by class and lineage</span></a>
   </div>
 </li>
       </ul>
@@ -251,12 +239,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
    
   <ul>
   <li><a href="#pipeline" id="toc-pipeline" class="nav-link active" data-scroll-target="#pipeline">Pipeline</a></li>
-  <li><a href="#git-page-site-build" id="toc-git-page-site-build" class="nav-link" data-scroll-target="#git-page-site-build">Git page site build</a></li>
-  <li><a href="#prerequisite-script-not-a-notebook" id="toc-prerequisite-script-not-a-notebook" class="nav-link" data-scroll-target="#prerequisite-script-not-a-notebook">Prerequisite script (not a notebook)</a></li>
-  <li><a href="#terms" id="toc-terms" class="nav-link" data-scroll-target="#terms">Terms</a>
-  <ul class="collapse">
-  <li><a href="#last-updated" id="toc-last-updated" class="nav-link" data-scroll-target="#last-updated">Last updated</a></li>
-  </ul></li>
+  <li><a href="#build-the-site" id="toc-build-the-site" class="nav-link" data-scroll-target="#build-the-site">Build the site</a></li>
+  <li><a href="#terms" id="toc-terms" class="nav-link" data-scroll-target="#terms">Terms</a></li>
   </ul>
 </nav>
     </div>
@@ -283,7 +267,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">October 25, 2026</p>
+      <p class="date">December 7, 2026</p>
     </div>
   </div>
   
@@ -295,9 +279,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
-<p>Microeukaryote metatranscriptomes from low-temperature diffuse vent fluids and non-vent seawater at Gorda Ridge and the Von Damm and Piccard vent fields (Mid-Cayman Rise).</p>
+<p>Microeukaryote metatranscriptomes from low-temperature diffuse vent fluids, plume and background seawater at Gorda Ridge and the Von Damm and Piccard vent fields (Mid-Cayman Rise).</p>
 <section id="pipeline" class="level2">
 <h2 class="anchored" data-anchor-id="pipeline">Pipeline</h2>
+<p>Render in this order. 02 builds the shared data table that every later notebook reads; 05 builds the taxon-specific function table that 06–08 read.</p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -309,89 +294,91 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </thead>
 <tbody>
 <tr class="odd">
+<td>00</td>
+<td><code>scripts/00_build_gene_sets.R</code>, <code>scripts/00c_build_central_table.R</code> (scripts, not notebooks)</td>
+<td>Build the KO gene lists and the central trophic-panel table</td>
+<td><code>data/gene-lists/*.csv</code></td>
+</tr>
+<tr class="even">
 <td>01</td>
 <td><a href="./scripts/01_metat-analysis-eukrhythmic.html">eukrhythmic → tximport</a></td>
 <td>Import (runs on HPRC; shown, not executed)</td>
 <td><code>frenemies-longdfs-gr-mcr.RData</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>02</td>
 <td><a href="./scripts/02_taxonomy_grain_ladder.html">Curation + taxonomic grain</a></td>
-<td>Curate taxonomy and write the handoff table; does the habitat signal depend on taxonomic resolution?</td>
-<td><code>long_frenemies_annot_tax.RData</code>, <code>02_grain_curve.csv</code>, <code>02_resolution_by_depth.csv</code></td>
+<td>Curate taxonomy and write the shared table; does the habitat signal depend on taxonomic resolution?</td>
+<td><code>long_frenemies_annot_tax.RData</code>, <code>paired_L4.RData</code>, <code>02_*.csv</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>03</td>
 <td><a href="./scripts/03_metat-data-overview.html">Data overview</a></td>
-<td>Sample metadata, pairwise Euclidean distance, curated-group composition per unit</td>
-<td>Table 1, Table S1</td>
-</tr>
-<tr class="even">
-<td>04</td>
-<td><a href="./scripts/04_taxonomy_vs_function.html">Taxonomy vs.&nbsp;function</a></td>
-<td>Part 1: does habitat structure taxonomy more than expressed function, and are they coupled? Part 2: which vent geochemical variables track taxonomic and functional structure (dbRDA + PCoA/envfit), and which functional categories shift along that gradient?</td>
-<td><code>04_env_effects.csv</code>, <code>04_delta_r2.csv</code>, <code>04_procrustes*.csv</code>, <code>04_q1_*.csv</code>, <code>04_cog_*.csv</code>, <code>04_kegg_category_*.csv</code></td>
+<td>Metadata, distances between units, composition per unit; KEGG level-B composition and the translation contrast (Fig 3A)</td>
+<td><code>03_*.csv</code></td>
 </tr>
 <tr class="odd">
-<td>05</td>
-<td><a href="./scripts/05-vent-nonvent-signatures.html">Vent vs.&nbsp;non-vent signatures</a></td>
-<td>Which taxa and KOs belong to each habitat?</td>
-<td><code>05_*.csv</code></td>
+<td>04</td>
+<td><a href="./scripts/04_taxonomy_vs_function.html">Taxonomy vs.&nbsp;function</a></td>
+<td>Does habitat structure taxonomy more than expressed function, and are they coupled? Which vent variables track them (dbRDA, envfit)? Which lineages differ between vent and non-vent (taxon PERMANOVA, Cliff’s delta)?</td>
+<td><code>04_*.csv</code></td>
 </tr>
 <tr class="even">
-<td>05b</td>
-<td><a href="./scripts/05b-lineage-profiles.html">Lineage profiles</a></td>
-<td>Which lineages carry each KO in each habitat?</td>
-<td><code>05b_*.csv</code>, <code>05b_carrier_pairs.csv.gz</code></td>
+<td>05</td>
+<td><a href="./scripts/05_pairs.html">Taxon-specific functions</a></td>
+<td>Detection (≥ 1 unit), occurrence classes (vent / plume / shared / background), prokaryote-origin evidence, depth-thinned null</td>
+<td><code>05_pair_class.csv</code>, <code>05_null_counts.csv</code></td>
 </tr>
 <tr class="odd">
 <td>06</td>
-<td><a href="./scripts/06-heterotrophy.html">Heterotrophy</a></td>
-<td>How taxonomically broad are vent-expressed KOs, and where do the curated heterotrophy genes sit?</td>
-<td><code>06_*.csv</code>, <code>lineage_breadth_ko.csv</code></td>
+<td><a href="./scripts/06_vent_signature.html">Vent signature</a></td>
+<td>Which KEGG categories are over-represented among vent functions (Fig 3B)? Which lineages carry them (Fig 4)? Relative expression by habitat</td>
+<td><code>06_*.csv</code></td>
 </tr>
 <tr class="even">
 <td>07</td>
-<td><a href="./scripts/07-fgsea-enrichment.html">fgsea enrichment</a></td>
-<td>Which breadth classes, heterotrophy categories and KEGG pathways sit at the high-expression end of the vent-associated KO ranking?</td>
-<td><code>07_fgsea_*.csv</code></td>
+<td><a href="./scripts/07_trophic_panel.html">Trophic panel</a></td>
+<td>Where do trophic-mode panel genes fall among the occurrence classes (Fig 5, Fig S7)?</td>
+<td><code>07_*.csv</code></td>
+</tr>
+<tr class="odd">
+<td>08</td>
+<td><code>scripts/08_supp_tables.qmd</code> (not on the site)</td>
+<td>Supplementary Tables S2–S6 and Data S1, read from the tables above</td>
+<td><code>output-tables/supplementary/</code></td>
 </tr>
 </tbody>
 </table>
+<p><strong>Extras</strong> (<code>scripts/extras/</code>, outside the chain, render by name): <code>04x</code> COG/KEGG category scan along the vent gradient (not in the paper); <code>06x</code> flagged analyses (KEGG shift decomposition, lineage turnover, Excavata energy KOs, leading lineages, low-repertoire lineages, leave-one-field-out check); <code>07x</code> panel supplement (detection vs depth, experimentally tested genes, lineage pools, Cliff’s delta ranking).</p>
+<p>Old scripts (pre-2026-12 overhaul) are in <code>scripts-archive/</code> and do not run against the new helpers.</p>
 </section>
-<section id="git-page-site-build" class="level2">
-<h2 class="anchored" data-anchor-id="git-page-site-build">Git page site build</h2>
-<p>Render from project root, so <code>output-dir: docs</code> applies:</p>
+<section id="build-the-site" class="level2">
+<h2 class="anchored" data-anchor-id="build-the-site">Build the site</h2>
+<p>Render from the project root so <code>output-dir: docs</code> applies:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Rebuild gene sets only if a curated gene list or the KEGG curation sheet changes.</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Rscript scripts/00_build_gene_sets.R</span></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">quarto</span> render</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>Rendering a single <code>.qmd</code> with RStudio’s <strong>Render</strong> button bypasses the project context and drops the HTML next to the notebook instead of into <code>docs/</code>. Use the Build pane’s <strong>Render Website</strong>, or <code>quarto render</code> in the Terminal.</p>
-</section>
-<section id="prerequisite-script-not-a-notebook" class="level2">
-<h2 class="anchored" data-anchor-id="prerequisite-script-not-a-notebook">Prerequisite script (not a notebook)</h2>
-<p><code>scripts/00_build_gene_sets.R</code> builds every KO gene list in one pass:</p>
-<ul>
-<li><strong>Heterotrophy reference:</strong> compiles the curated lists (<code>marker_panel_expansion_candidates.csv</code>, <code>phagotrophy_genes_protists_1.csv</code>) onto KEGG KO and writes <code>data/gene-lists/het_gene_reference.csv</code>.</li>
-<li><strong>Trophic gene sets:</strong> KEGG level-C pathways, Burns et al.&nbsp;2018 trophic-mode families, and experimentally supported protist phagotrophy genes, written to <code>data/gene-lists/trophic_gene_sets.csv</code>.</li>
-</ul>
-<p>KEGG pathways throughout are restricted to those marked TRUE in <code>data/gene-lists/kegg_levelC_curation.csv</code>, which records which level-C maps are appropriate for protists (prokaryote-, plant-, animal- and virus-specific maps dropped).</p>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">quarto</span> render                                   <span class="co"># 01-07 -&gt; docs/</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="ex">quarto</span> render scripts/08_supp_tables.qmd        <span class="co"># supplementary tables</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="ex">quarto</span> render scripts/extras/06x_flagged_review.qmd   <span class="co"># any extra, by name</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>RStudio’s <strong>Render</strong> button bypasses the project context and drops the HTML next to the notebook. Use the Build pane’s <strong>Render Website</strong>, or <code>quarto render</code> in the Terminal.</p>
 </section>
 <section id="terms" class="level2">
 <h2 class="anchored" data-anchor-id="terms">Terms</h2>
 <ul>
-<li><em>Parameters</em>: <code>config/params.yml</code></li>
-<li><em>Taxonomic grain</em>: rank 4.</li>
-<li><em>Distance</em>: robust Aitchison (rclr with zeros kept, no imputation) + Euclidean</li>
-<li><em>Biological unit</em>: sample unit (replicate libraries averaged, zeros counted).</li>
+<li><em>Parameters</em>: <code>config/params.yml</code> (every threshold lives there).</li>
+<li><em>Helpers</em>: <code>R/data.R</code>, <code>R/taxonomy.R</code>, <code>R/presence.R</code>, <code>R/kegg.R</code>, <code>R/stats.R</code>; tests in <code>tests/testthat/</code>.</li>
+<li><em>Taxonomic grain</em>: rank 4 (class-level lineage).</li>
+<li><em>Taxon-specific function</em>: one KO within one lineage; <em>transcripts</em> are summed into it per sample unit.</li>
+<li><em>Sample unit</em>: replicate libraries averaged (zeros counted).</li>
+<li><em>Detected</em>: ≥ 1 scaledTPM and ≥ 10 per million of the unit’s expression.</li>
+<li><em>Occurrence classes</em>: vent (≥ 1 vent unit, never background; plume allowed), plume (plume only), shared (vent or plume, and background), background (background only).</li>
+<li><em>Distance</em>: robust Aitchison (rclr with zeros kept) + Euclidean.</li>
+<li><em>Community analyses</em> (02–04): plume grouped with background as non-vent.</li>
 </ul>
-<section id="last-updated" class="level3">
-<h3 class="anchored" data-anchor-id="last-updated">Last updated</h3>
-<p><em>September 2026</em></p>
 
 
 <!-- -->
 
-</section>
 </section>
 
 </main> <!-- /main -->
@@ -862,50 +849,52 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="an">date:</span><span class="co"> last-modified</span></span>
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
 <span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>Microeukaryote metatranscriptomes from low-temperature diffuse vent fluids and non-vent seawater at Gorda Ridge and the Von Damm and Piccard vent fields (Mid-Cayman Rise).</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>Microeukaryote metatranscriptomes from low-temperature diffuse vent fluids, plume and background seawater at Gorda Ridge and the Von Damm and Piccard vent fields (Mid-Cayman Rise).</span>
 <span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="fu">## Pipeline</span></span>
 <span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Step <span class="pp">|</span> Notebook <span class="pp">|</span> Question <span class="pp">|</span> Key outputs <span class="pp">|</span></span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|---|---|</span></span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 01 <span class="pp">|</span> <span class="co">[</span><span class="ot">eukrhythmic → tximport</span><span class="co">](scripts/01_metat-analysis-eukrhythmic.qmd)</span> <span class="pp">|</span> Import (runs on HPRC; shown, not executed) <span class="pp">|</span> <span class="in">`frenemies-longdfs-gr-mcr.RData`</span> <span class="pp">|</span></span>
-<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 02 <span class="pp">|</span> <span class="co">[</span><span class="ot">Curation + taxonomic grain</span><span class="co">](scripts/02_taxonomy_grain_ladder.qmd)</span> <span class="pp">|</span> Curate taxonomy and write the handoff table; does the habitat signal depend on taxonomic resolution? <span class="pp">|</span> <span class="in">`long_frenemies_annot_tax.RData`</span>, <span class="in">`02_grain_curve.csv`</span>, <span class="in">`02_resolution_by_depth.csv`</span> <span class="pp">|</span></span>
-<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 03 <span class="pp">|</span> <span class="co">[</span><span class="ot">Data overview</span><span class="co">](scripts/03_metat-data-overview.qmd)</span> <span class="pp">|</span> Sample metadata, pairwise Euclidean distance, curated-group composition per unit <span class="pp">|</span> Table 1, Table S1 <span class="pp">|</span></span>
-<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 04 <span class="pp">|</span> <span class="co">[</span><span class="ot">Taxonomy vs. function</span><span class="co">](scripts/04_taxonomy_vs_function.qmd)</span> <span class="pp">|</span> Part 1: does habitat structure taxonomy more than expressed function, and are they coupled? Part 2: which vent geochemical variables track taxonomic and functional structure (dbRDA + PCoA/envfit), and which functional categories shift along that gradient? <span class="pp">|</span> <span class="in">`04_env_effects.csv`</span>, <span class="in">`04_delta_r2.csv`</span>, <span class="in">`04_procrustes*.csv`</span>, <span class="in">`04_q1_*.csv`</span>, <span class="in">`04_cog_*.csv`</span>, <span class="in">`04_kegg_category_*.csv`</span> <span class="pp">|</span></span>
-<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 05 <span class="pp">|</span> <span class="co">[</span><span class="ot">Vent vs. non-vent signatures</span><span class="co">](scripts/05-vent-nonvent-signatures.qmd)</span> <span class="pp">|</span> Which taxa and KOs belong to each habitat? <span class="pp">|</span> <span class="in">`05_*.csv`</span> <span class="pp">|</span></span>
-<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 05b <span class="pp">|</span> <span class="co">[</span><span class="ot">Lineage profiles</span><span class="co">](scripts/05b-lineage-profiles.qmd)</span> <span class="pp">|</span> Which lineages carry each KO in each habitat? <span class="pp">|</span> <span class="in">`05b_*.csv`</span>, <span class="in">`05b_carrier_pairs.csv.gz`</span> <span class="pp">|</span></span>
-<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 06 <span class="pp">|</span> <span class="co">[</span><span class="ot">Heterotrophy</span><span class="co">](scripts/06-heterotrophy.qmd)</span> <span class="pp">|</span> How taxonomically broad are vent-expressed KOs, and where do the curated heterotrophy genes sit? <span class="pp">|</span> <span class="in">`06_*.csv`</span>, <span class="in">`lineage_breadth_ko.csv`</span> <span class="pp">|</span></span>
-<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 07 <span class="pp">|</span> <span class="co">[</span><span class="ot">fgsea enrichment</span><span class="co">](scripts/07-fgsea-enrichment.qmd)</span> <span class="pp">|</span> Which breadth classes, heterotrophy categories and KEGG pathways sit at the high-expression end of the vent-associated KO ranking? <span class="pp">|</span> <span class="in">`07_fgsea_*.csv`</span> <span class="pp">|</span></span>
-<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a><span class="fu">## Git page site build</span></span>
-<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>Render from project root, so <span class="in">`output-dir: docs`</span> applies:</span>
-<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a><span class="in">``` bash</span></span>
-<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a><span class="co"># Rebuild gene sets only if a curated gene list or the KEGG curation sheet changes.</span></span>
-<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a><span class="co"># Rscript scripts/00_build_gene_sets.R</span></span>
-<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a><span class="ex">quarto</span> render</span>
-<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a>Rendering a single <span class="in">`.qmd`</span> with RStudio's **Render** button bypasses the project context and drops the HTML next to the notebook instead of into `docs/`. Use the Build pane's **Render Website**, or <span class="in">`quarto render`</span> in the Terminal.</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>Render in this order. 02 builds the shared data table that every later notebook reads; 05 builds the taxon-specific function table that 06–08 read.</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Step <span class="pp">|</span> Notebook <span class="pp">|</span> Question <span class="pp">|</span> Key outputs <span class="pp">|</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|---|---|</span></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 00 <span class="pp">|</span> <span class="in">`scripts/00_build_gene_sets.R`</span>, <span class="in">`scripts/00c_build_central_table.R`</span> (scripts, not notebooks) <span class="pp">|</span> Build the KO gene lists and the central trophic-panel table <span class="pp">|</span> <span class="in">`data/gene-lists/*.csv`</span> <span class="pp">|</span></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 01 <span class="pp">|</span> <span class="co">[</span><span class="ot">eukrhythmic → tximport</span><span class="co">](scripts/01_metat-analysis-eukrhythmic.qmd)</span> <span class="pp">|</span> Import (runs on HPRC; shown, not executed) <span class="pp">|</span> <span class="in">`frenemies-longdfs-gr-mcr.RData`</span> <span class="pp">|</span></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 02 <span class="pp">|</span> <span class="co">[</span><span class="ot">Curation + taxonomic grain</span><span class="co">](scripts/02_taxonomy_grain_ladder.qmd)</span> <span class="pp">|</span> Curate taxonomy and write the shared table; does the habitat signal depend on taxonomic resolution? <span class="pp">|</span> <span class="in">`long_frenemies_annot_tax.RData`</span>, <span class="in">`paired_L4.RData`</span>, <span class="in">`02_*.csv`</span> <span class="pp">|</span></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 03 <span class="pp">|</span> <span class="co">[</span><span class="ot">Data overview</span><span class="co">](scripts/03_metat-data-overview.qmd)</span> <span class="pp">|</span> Metadata, distances between units, composition per unit; KEGG level-B composition and the translation contrast (Fig 3A) <span class="pp">|</span> <span class="in">`03_*.csv`</span> <span class="pp">|</span></span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 04 <span class="pp">|</span> <span class="co">[</span><span class="ot">Taxonomy vs. function</span><span class="co">](scripts/04_taxonomy_vs_function.qmd)</span> <span class="pp">|</span> Does habitat structure taxonomy more than expressed function, and are they coupled? Which vent variables track them (dbRDA, envfit)? Which lineages differ between vent and non-vent (taxon PERMANOVA, Cliff's delta)? <span class="pp">|</span> <span class="in">`04_*.csv`</span> <span class="pp">|</span></span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 05 <span class="pp">|</span> <span class="co">[</span><span class="ot">Taxon-specific functions</span><span class="co">](scripts/05_pairs.qmd)</span> <span class="pp">|</span> Detection (≥ 1 unit), occurrence classes (vent / plume / shared / background), prokaryote-origin evidence, depth-thinned null <span class="pp">|</span> <span class="in">`05_pair_class.csv`</span>, <span class="in">`05_null_counts.csv`</span> <span class="pp">|</span></span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 06 <span class="pp">|</span> <span class="co">[</span><span class="ot">Vent signature</span><span class="co">](scripts/06_vent_signature.qmd)</span> <span class="pp">|</span> Which KEGG categories are over-represented among vent functions (Fig 3B)? Which lineages carry them (Fig 4)? Relative expression by habitat <span class="pp">|</span> <span class="in">`06_*.csv`</span> <span class="pp">|</span></span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 07 <span class="pp">|</span> <span class="co">[</span><span class="ot">Trophic panel</span><span class="co">](scripts/07_trophic_panel.qmd)</span> <span class="pp">|</span> Where do trophic-mode panel genes fall among the occurrence classes (Fig 5, Fig S7)? <span class="pp">|</span> <span class="in">`07_*.csv`</span> <span class="pp">|</span></span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 08 <span class="pp">|</span> <span class="in">`scripts/08_supp_tables.qmd`</span> (not on the site) <span class="pp">|</span> Supplementary Tables S2–S6 and Data S1, read from the tables above <span class="pp">|</span> <span class="in">`output-tables/supplementary/`</span> <span class="pp">|</span></span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a>**Extras** (<span class="in">`scripts/extras/`</span>, outside the chain, render by name): <span class="in">`04x`</span> COG/KEGG category scan along the vent gradient (not in the paper); <span class="in">`06x`</span> flagged analyses (KEGG shift decomposition, lineage turnover, Excavata energy KOs, leading lineages, low-repertoire lineages, leave-one-field-out check); <span class="in">`07x`</span> panel supplement (detection vs depth, experimentally tested genes, lineage pools, Cliff's delta ranking).</span>
+<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a>Old scripts (pre-2026-12 overhaul) are in <span class="in">`scripts-archive/`</span> and do not run against the new helpers.</span>
+<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a><span class="fu">## Build the site</span></span>
+<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a>Render from the project root so <span class="in">`output-dir: docs`</span> applies:</span>
 <span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a><span class="fu">## Prerequisite script (not a notebook)</span></span>
-<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a><span class="in">`scripts/00_build_gene_sets.R`</span> builds every KO gene list in one pass:</span>
-<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Heterotrophy reference:** compiles the curated lists (<span class="in">`marker_panel_expansion_candidates.csv`</span>, <span class="in">`phagotrophy_genes_protists_1.csv`</span>) onto KEGG KO and writes <span class="in">`data/gene-lists/het_gene_reference.csv`</span>.</span>
-<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Trophic gene sets:** KEGG level-C pathways, Burns et al. 2018 trophic-mode families, and experimentally supported protist phagotrophy genes, written to <span class="in">`data/gene-lists/trophic_gene_sets.csv`</span>.</span>
-<span id="cb2-40"><a href="#cb2-40" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a>KEGG pathways throughout are restricted to those marked TRUE in <span class="in">`data/gene-lists/kegg_levelC_curation.csv`</span>, which records which level-C maps are appropriate for protists (prokaryote-, plant-, animal- and virus-specific maps dropped).</span>
+<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a><span class="in">``` bash</span></span>
+<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a><span class="co"># Rebuild gene sets only if a curated gene list or the KEGG curation sheet changes.</span></span>
+<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a><span class="co"># Rscript scripts/00_build_gene_sets.R</span></span>
+<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a><span class="ex">quarto</span> render                                   <span class="co"># 01-07 -&gt; docs/</span></span>
+<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a><span class="ex">quarto</span> render scripts/08_supp_tables.qmd        <span class="co"># supplementary tables</span></span>
+<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a><span class="ex">quarto</span> render scripts/extras/06x_flagged_review.qmd   <span class="co"># any extra, by name</span></span>
+<span id="cb2-40"><a href="#cb2-40" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a>RStudio's **Render** button bypasses the project context and drops the HTML next to the notebook. Use the Build pane's **Render Website**, or <span class="in">`quarto render`</span> in the Terminal.</span>
 <span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-43"><a href="#cb2-43" aria-hidden="true" tabindex="-1"></a><span class="fu">## Terms</span></span>
 <span id="cb2-44"><a href="#cb2-44" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>*Parameters*: <span class="in">`config/params.yml`</span></span>
-<span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>*Taxonomic grain*: rank 4.</span>
-<span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>*Distance*: robust Aitchison (rclr with zeros kept, no imputation) + Euclidean</span>
-<span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>*Biological unit*: sample unit (replicate libraries averaged, zeros counted).</span>
-<span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-50"><a href="#cb2-50" aria-hidden="true" tabindex="-1"></a><span class="fu">### Last updated</span></span>
-<span id="cb2-51"><a href="#cb2-51" aria-hidden="true" tabindex="-1"></a>_September 2026_</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
+<span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>*Parameters*: <span class="in">`config/params.yml`</span> (every threshold lives there).</span>
+<span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>*Helpers*: <span class="in">`R/data.R`</span>, <span class="in">`R/taxonomy.R`</span>, <span class="in">`R/presence.R`</span>, <span class="in">`R/kegg.R`</span>, <span class="in">`R/stats.R`</span>; tests in <span class="in">`tests/testthat/`</span>.</span>
+<span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>*Taxonomic grain*: rank 4 (class-level lineage).</span>
+<span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>*Taxon-specific function*: one KO within one lineage; *transcripts* are summed into it per sample unit.</span>
+<span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>*Sample unit*: replicate libraries averaged (zeros counted).</span>
+<span id="cb2-50"><a href="#cb2-50" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>*Detected*: ≥ 1 scaledTPM and ≥ 10 per million of the unit's expression.</span>
+<span id="cb2-51"><a href="#cb2-51" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>*Occurrence classes*: vent (≥ 1 vent unit, never background; plume allowed), plume (plume only), shared (vent or plume, and background), background (background only).</span>
+<span id="cb2-52"><a href="#cb2-52" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>*Distance*: robust Aitchison (rclr with zeros kept) + Euclidean.</span>
+<span id="cb2-53"><a href="#cb2-53" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>*Community analyses* (02–04): plume grouped with background as non-vent.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->
 <footer class="footer">
