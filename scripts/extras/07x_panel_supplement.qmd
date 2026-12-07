@@ -1,0 +1,224 @@
+---
+title: "07x - Trophic panel: supplementary and banked analyses"
+date: last-modified
+---
+
+Analyses from the archived ALT_06 and ALT_07 that are **not in the Nov 30 manuscript**, ported to the new helpers and the 05 classes and kept for Sarah's review. Run after 07 (reads `output-tables/07_*.csv` and `05_pair_class.csv`). Outside the main render chain.
+
+| Section | From | Plan-doc fate |
+|---|---|---|
+| A. Panel detection per unit, against unit depth | ALT_06 B | supplementary |
+| B. Experimental phagotrophy genes | ALT_06 E | supplementary |
+| C. Lineage KO pools (symbiont-bearing / parasitic vs free-living relatives) | ALT_06 F | supplementary |
+| D. Panel KOs on the vent vs non-vent Cliff's delta ranking | ALT_07 (old Fig S7) | banked alternative to Fig S7 |
+
+Not ported: `ALT_06-appeared-vs-current.R` (old vs ALT rule; plan: cut, one supplementary sentence). The full taxon x gene matrix is rebuilt inside 07 (`grid_all`).
+
+Habitat grouping: A and D are community-level (vent vs non-vent = plume + background). B and C use taxon-specific functions with the 05 classes.
+
+```{r setup}
+#| message: false
+#| warning: false
+source(Find(file.exists, c("_setup.R", "../_setup.R", "scripts/_setup.R")))  # works from root, scripts/ or scripts/extras/
+dir.create("figures", showWarnings = FALSE)
+```
+
+```{r inputs}
+#| message: true
+paired <- load_paired()
+units  <- unit_table(paired)
+panel_features <- read_csv("output-tables/07_panel_features.csv", show_col_types = FALSE)
+panel_pairs    <- read_csv("output-tables/07_panel_pairs.csv", show_col_types = FALSE)
+pair_class     <- read_csv("output-tables/05_pair_class.csv", show_col_types = FALSE) |>
+  filter(class != "not_detected")
+TROPHIC_MODES <- c("Heterotrophy/phagotrophy", "Osmotrophy", "Symbiosis", "Parasitism")
+```
+
+# A. Panel detection per unit, against unit depth
+
+A deeper unit clears detection for more features of every kind, so a unit with few panel detections is first a unit with few detections overall. Panel genes detected per unit (in any lineage) are plotted against all KOs detected in that unit.
+
+```{r unit-depth}
+#| fig-width: 9
+#| fig-height: 4
+ko_per_unit <- unit_expression(paired, "ko_id") |>
+  summarise(n_ko_detected = sum(detected), .by = unit)
+
+panel_unit <- unit_expression(paired |> filter(ko_id %in% panel_features$feature_id), "ko_id") |>
+  filter(detected) |>
+  inner_join(panel_features |> separate_longer_delim(category, " | ") |>
+               distinct(ko_id = feature_id, category), by = "ko_id",
+             relationship = "many-to-many") |>
+  count(unit, category, name = "n_panel_detected") |>
+  complete(unit = units$unit, category, fill = list(n_panel_detected = 0L)) |>
+  left_join(units, by = "unit") |>
+  left_join(ko_per_unit, by = "unit") |>
+  mutate(frac_of_detected_kos = n_panel_detected / n_ko_detected)
+
+panel_unit |>
+  summarise(median_panel = median(n_panel_detected), median_frac = median(frac_of_detected_kos),
+            .by = c(category, habitat3))
+
+# rank correlation per mode: does panel detection just follow KO detection?
+panel_unit |> summarise(rho = cor(n_ko_detected, n_panel_detected, method = "spearman"), .by = category)
+
+fig_unit_depth <- panel_unit |>
+  mutate(habitat3 = factor(habitat3, levels = order_habitat3)) |>
+  ggplot(aes(n_ko_detected, n_panel_detected, colour = habitat3, shape = habitat3)) +
+  geom_point(size = 2) +
+  scale_colour_manual(values = color_habitat3, name = NULL) +
+  scale_shape_manual(values = c(Vent = 17, Plume = 15, Background = 16), name = NULL) +
+  facet_wrap(~ category, scales = "free_y", nrow = 1) +
+  labs(x = "KOs detected in the unit", y = "Panel KOs detected") +
+  theme_bw(base_size = 9)
+fig_unit_depth
+ggsave("figures/07x_panel_unit_depth.svg", fig_unit_depth, width = 9, height = 4)
+```
+
+Panel KOs only (Pfam-matched genes are scored in 07).
+
+# B. Experimental phagotrophy genes
+
+KOs whose loss impairs phagotrophy in a protist (`protist_phagotrophy_experimental.csv`). For each KO: lineages with a detected taxon-specific function, by class, and the top five lineages by expression.
+
+```{r experimental}
+experimental <- read_csv("data/gene-lists/protist_phagotrophy_experimental.csv", show_col_types = FALSE)
+ko_names <- read_csv("data/gene-lists/trophic_gene_sets.csv", show_col_types = FALSE) |>
+  distinct(ko_id, ko_name)
+
+ko_tpm <- unit_expression(paired, c("cur_L4", "ko_id")) |>
+  summarise(tpm_total = sum(tpm), .by = c(cur_L4, ko_id))
+
+exp_detect <- pair_class |>
+  left_join(ko_tpm, by = c("cur_L4", "ko_id")) |>
+  summarise(n_lineages = n(),
+            n_vent = sum(class == "vent_only"), n_plume = sum(class == "plume_only"),
+            n_shared = sum(class == "shared"), n_background = sum(class == "background_only"),
+            top_lineages = paste(head(taxon[order(-tpm_total)], 5), collapse = " | "),
+            .by = ko_id)
+
+experimental_detection <- experimental |>
+  separate_longer_delim(ko_id, ";") |>
+  mutate(ko_id = na_if(str_squish(ko_id), "")) |>
+  left_join(ko_names, by = "ko_id") |>
+  left_join(exp_detect, by = "ko_id") |>
+  mutate(across(c(n_lineages, n_vent, n_plume, n_shared, n_background), \(x) replace_na(x, 0L))) |>
+  select(gene_label, organism, ko_id, ko_name, n_lineages, n_vent, n_plume, n_shared, n_background,
+         top_lineages, evidence, citation)
+experimental_detection
+```
+
+# C. Lineage KO pools
+
+Fixed from the literature before looking at the data (edit `lineage_groups` to change). Each contrast compares lineages with a documented lifestyle (`focal`) with free-living relatives in the same phylum (`reference`). Reported as pool sizes only: the pools are too small for a gene-set test.
+
+* **Ciliates.** Armophorea, Muranotrichea and Parablepharismea are obligate anaerobes hosting prokaryotic symbionts (Rotterová et al. 2020, *Curr Biol* 30:2037-2050); Plagiopylea are anaerobic ciliates with prokaryotic symbionts (Fenchel et al. 1977, *J Protozool* 24:154-163; Graf et al. 2021, *Nature* 591:445-450).
+* **Syndiniales.** Parasitoids of other protists (John et al. 2019, *Sci Adv* 5:eaav1110; Farhat et al. 2018, *Front Microbiol* 9:2251), against free-living dinoflagellate lineages.
+* **Myzozoa.** Apicomplexans, gregarines, squirmids and perkinsids against chromerids and colpodellids (Woo et al. 2015, *eLife* 4:e06974; Mathur et al. 2019, *Curr Biol* 29:2936-2941; Leander et al. 2003, *J Eukaryot Microbiol* 50:334-340; Hoppenrath and Leander 2009, *J Eukaryot Microbiol* 56:251-256).
+
+```{r lineage-pools}
+pairs_l <- pair_class |>
+  mutate(phylum = str_squish(str_extract(cur_phylum, "[^;]+$")),
+         lineage = str_squish(str_extract(cur_L4, "[^;]+$")))
+
+ciliate_reference <- c("Colpodea", "Heterotrichea", "Litostomatea", "Nassophorea",
+                       "Oligohymenophorea", "Phyllopharyngea", "Prostomatea", "Spirotrichea")
+myzozoa_parasite  <- c("Aconoidasia", "Apicomplexa (unres.)", "Ancora", "Cardiosporidium",
+                       "Cephaloidophora", "Digyalum", "Eleutheroschizon", "Filipodium",
+                       "Hammondia", "Lankesteria", "Platyproteum", "Polyplicarium",
+                       "Rhytidocystis", "Selenidium", "Siedleckia", "Squirmida (unres.)",
+                       "Perkinsea (unres.)", "Perkinsida")
+myzozoa_freeliving <- c("Alphamonadaceae", "Chromeraceae", "Chromerida_X", "Colpodellaceae",
+                        "Colpodellida (unres.)", "Colponema", "Colponemidia (unres.)", "Vitrellaceae")
+cil <- "Ciliates: anaerobic, symbiont-bearing vs. other classes"
+syn <- "Syndiniales vs. free-living dinoflagellates"
+myz <- "Myzozoa: parasites vs. free-living relatives"
+
+lineage_groups <- bind_rows(
+  tibble(contrast = cil, phylum = "Alveolata-Ciliophora", role = "focal",
+         lineage = c("Armophorea", "Muranotrichea", "Parablepharismea", "Plagiopylea")),
+  tibble(contrast = cil, phylum = "Alveolata-Ciliophora", role = "reference", lineage = ciliate_reference),
+  pairs_l |> filter(phylum == "Alveolata-Syndiniales") |> distinct(phylum, lineage) |>
+    mutate(contrast = syn, role = "focal"),
+  tibble(contrast = syn, phylum = "Alveolata-Dinophyta", role = "focal", lineage = "Amoebophryaceae"),
+  tibble(contrast = syn, phylum = "Alveolata-Dinophyta", role = "reference",
+         lineage = c("Dinophyceae", "Noctilucales", "Oxyrrhinales")),
+  tibble(contrast = myz, phylum = "Alveolata-Myzozoa", role = "focal", lineage = myzozoa_parasite),
+  tibble(contrast = myz, phylum = "Alveolata-Myzozoa", role = "reference", lineage = myzozoa_freeliving))
+stopifnot(!anyDuplicated(lineage_groups[c("contrast", "phylum", "lineage")]))
+
+pool_sizes <- pairs_l |>
+  inner_join(lineage_groups, by = c("phylum", "lineage"), relationship = "many-to-many") |>
+  summarise(n_kos = n_distinct(ko_id), n_vent_fun = sum(class == "vent_only"),
+            lineages = paste(sort(unique(lineage)), collapse = ", "), .by = c(contrast, role))
+pool_sizes
+```
+
+Listed lineages absent from `pool_sizes` had no detected function.
+
+# D. Panel KOs on the vent vs non-vent ranking (banked alternative to Fig S7)
+
+Cliff's delta between vent and non-vent units (non-vent = plume + background) on each KO's robust-CLR value (`contrast_ranks()`), for every panel KO in the paired matrix. Positive = higher at vents. Descriptive: with 13 vs 6 units no KO-level permutation p survives BH. rCLR leaves zeros at 0, which pulls deltas of sparse KOs toward zero. Fill = how many lineages carry the KO as a *vent* function (07).
+
+```{r ranking}
+#| message: true
+ko_mat <- build_matrix(paired, "ko_id", min_tpm = 0, transform = params$transform,
+                       id_col = "sample_id", aggregate = "mean", unit_col = "sample_unit")
+bin_by_unit <- paired |> distinct(sample_unit, vent_bin) |> deframe()
+stopifnot(setequal(rownames(ko_mat$z), names(bin_by_unit)))
+ko_delta <- tibble(ko_id = colnames(ko_mat$z),
+                   delta_vent = contrast_ranks(ko_mat$z, bin_by_unit[rownames(ko_mat$z)], focal = "Vent"))
+
+# sign check: a positive delta must mean higher mean rCLR at vents
+chk <- ko_delta |> filter(is.finite(delta_vent)) |> slice(c(which.max(delta_vent), which.min(delta_vent))) |>
+  mutate(diff = map_dbl(ko_id, \(k) mean(ko_mat$z[bin_by_unit[rownames(ko_mat$z)] == "Vent", k]) -
+                                    mean(ko_mat$z[bin_by_unit[rownames(ko_mat$z)] != "Vent", k])))
+stopifnot(all(sign(chk$delta_vent) == sign(chk$diff)))
+
+panel_delta <- panel_features |>
+  filter(match_type == "ko") |>
+  left_join(ko_delta, by = c("feature_id" = "ko_id")) |>
+  left_join(panel_pairs |> summarise(n_vent_lineages = sum(class == "vent_only"),
+                                     n_lineages = sum(class != "not_detected"), .by = feature_id),
+            by = "feature_id") |>
+  mutate(across(c(n_vent_lineages, n_lineages), \(x) replace_na(x, 0L)))
+
+message(glue("{sum(!is.na(panel_delta$delta_vent))} of {nrow(panel_delta)} panel KOs have a delta"))
+panel_delta |> filter(!is.na(delta_vent)) |>
+  summarise(n = n(), median_delta = median(delta_vent), n_higher_vent = sum(delta_vent > 0),
+            .by = primary_category)
+```
+
+```{r fig-ranking}
+#| fig-width: 7
+#| fig-height: 22
+fig_ranking <- panel_delta |>
+  filter(!is.na(delta_vent)) |>
+  mutate(label = fct_reorder(paste0(feature_lab, if_else(shared %in% TRUE, "†", "")), delta_vent),
+         mode = str_wrap(primary_category, 12)) |>
+  ggplot(aes(delta_vent, label, fill = n_vent_lineages)) +
+  geom_vline(xintercept = 0, linetype = 2, colour = "grey50") +
+  geom_point(size = 2, shape = 21, colour = "grey20") +
+  scale_fill_gradient(low = "white", high = "#7A1F45", name = "Lineages with\nit as a vent\nfunction") +
+  facet_grid(mode ~ ., scales = "free_y", space = "free_y") +
+  labs(x = "Cliff's delta on rCLR (positive = higher at vents)", y = NULL,
+       caption = "† also in another trophic mode") +
+  theme_bw(base_size = 7) +
+  theme(strip.text.y = element_text(angle = 0, hjust = 0), strip.background = element_blank(),
+        axis.text = element_text(colour = "black"))
+fig_ranking
+ggsave("figures/07x_panel_on_ranking.svg", fig_ranking, width = 7, height = 22)
+```
+
+# Save
+
+```{r save}
+write_csv(panel_unit, "output-tables/07x_panel_unit_depth.csv")
+write_csv(experimental_detection, "output-tables/07x_experimental_ko_detection.csv")
+write_csv(pool_sizes, "output-tables/07x_lineage_pool_sizes.csv")
+write_csv(panel_delta, "output-tables/07x_panel_ko_delta.csv")
+```
+
+```{r session-info}
+sessionInfo()
+```

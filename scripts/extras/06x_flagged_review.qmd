@@ -1,0 +1,438 @@
+---
+title: "06x - Flagged for review: analyses not in the Nov 30 manuscript"
+date: last-modified
+---
+
+These analyses are **not in the Nov 30 manuscript**. They are kept, not deleted, and flagged for Sarah's review (keep / supplementary / cut). They are ported from the archived ALT scripts to the new helpers and the 05 classes. This page sits outside the main render chain.
+
+| Section | From | Suggested fate |
+|---|---|---|
+| A. KEGG shift decomposition | ALT_05 `kegg-shift-decomposition` | keep (supplementary) |
+| B. Lineage turnover within KOs | ALT_05b `turnover`, `turnover-sensitivity` | supplementary |
+| C. Excavata energy-metabolism KOs by site | ALT_05e | supplementary |
+| D. Leading lineages and their KEGG level-B profiles | ALT_05 `leaders`, `kegg-leaders`, `fig-leader-kegg`, dumbbell | supplementary (Sarah wants it, 2026-12-07) |
+| E. Low-repertoire lineages with vent functions | ALT_05b `fig-repertoire-low` | supplementary (Sarah wants it, 2026-12-07); companion to Fig S5 |
+
+Not ported (still in `scripts-archive/`, port on request): ALT_05b group-level repertoire and group x level-B figures.
+
+Habitat grouping: A, B and D are community-level, so plume is grouped with background as **non-vent** (Sarah, 2026-12-07). C and E use the 05 occurrence classes (vent / plume / shared / background).
+
+```{r setup}
+#| message: false
+#| warning: false
+source(Find(file.exists, c("_setup.R", "../_setup.R", "scripts/_setup.R")))  # works from root, scripts/ or scripts/extras/
+dir.create("figures", showWarnings = FALSE)
+```
+
+```{r inputs}
+#| message: true
+paired <- load_paired()
+units  <- unit_table(paired) |>
+  mutate(bin = if_else(habitat3 == "Vent", "Vent", "Non-vent"))
+brite_map  <- read_brite_level_b()
+pair_class <- read_csv("output-tables/05_pair_class.csv", show_col_types = FALSE)
+count(units, bin)
+```
+
+# A. KEGG shift decomposition
+
+The vent minus non-vent difference in each level-B category's share of mapped expression, split into two parts that add up to it:
+
+- **Different lineages lead** (composition): lineages carry different shares of expression in the two habitats.
+- **Same lineage, different expression** (within lineage): a lineage gives the category a different share of its own expression.
+
+Share = lineage x category TPM / all level-B-mapped TPM in the unit, mean over every unit of the habitat (absent = 0). A KO in *n* categories splits its TPM 1/*n*. Descriptive; depends on the lineage grain (`cur_L4`).
+
+```{r shift}
+#| message: true
+kegg_unit <- paired |>
+  inner_join(select(brite_map, ko_id, description, n_cat), by = "ko_id",
+             relationship = "many-to-many") |>
+  summarise(tpm = sum(scaledTPM / n_cat) / first(n_reps),
+            .by = c(sample_unit, cur_L4, description)) |>
+  rename(unit = sample_unit) |>
+  mutate(share = tpm / sum(tpm), .by = unit) |>
+  left_join(select(units, unit, bin), by = "unit")
+
+n_bin <- count(units, bin, name = "n_units")
+shift_mass <- kegg_unit |>
+  summarise(mass = sum(share), .by = c(bin, cur_L4, description)) |>
+  left_join(n_bin, by = "bin") |>
+  mutate(mass = mass / n_units) |>
+  select(-n_units)
+
+shift_wide <- shift_mass |>
+  complete(bin, cur_L4, description, fill = list(mass = 0)) |>
+  mutate(w = sum(mass), .by = c(bin, cur_L4)) |>
+  mutate(p = if_else(w > 0, mass / w, NA_real_)) |>
+  pivot_wider(names_from = bin, values_from = c(w, p, mass)) |>
+  mutate(p_vent    = coalesce(p_Vent, `p_Non-vent`),   # absent habitat: borrow the other profile
+         p_nonvent = coalesce(`p_Non-vent`, p_Vent),
+         within      = (w_Vent + `w_Non-vent`) / 2 * (p_vent - p_nonvent),
+         composition = (w_Vent - `w_Non-vent`) * (p_vent + p_nonvent) / 2,
+         delta       = mass_Vent - `mass_Non-vent`)
+
+shift_decomp <- shift_wide |>
+  summarise(within_lineage = sum(within), composition = sum(composition), delta = sum(delta),
+            .by = description)
+stopifnot(isTRUE(all.equal(shift_decomp$within_lineage + shift_decomp$composition,
+                           shift_decomp$delta)))
+
+shift_decomp |>
+  arrange(desc(abs(delta))) |>
+  mutate(across(c(within_lineage, composition, delta), \(x) round(100 * x, 2)))
+```
+
+```{r fig-shift}
+#| fig-width: 7.5
+#| fig-height: 6
+LABEL_MIN_PP <- 1.0
+fig_shift <- shift_decomp |>
+  mutate(within_pp = 100 * within_lineage, comp_pp = 100 * composition, delta_pp = 100 * delta,
+         larger_part = if_else(abs(within_lineage) >= abs(composition),
+                               "Same lineage, different expression", "Different lineages lead")) |>
+  ggplot(aes(comp_pp, within_pp)) +
+  geom_abline(slope = c(-1, 1), intercept = 0, colour = "grey85", linewidth = 0.3) +
+  geom_hline(yintercept = 0, colour = "grey60", linewidth = 0.25) +
+  geom_vline(xintercept = 0, colour = "grey60", linewidth = 0.25) +
+  geom_point(aes(fill = larger_part, size = abs(delta_pp)), shape = 21, colour = "grey20", alpha = 0.9) +
+  geom_text(data = \(d) d |> filter(abs(delta_pp) >= LABEL_MIN_PP) |> arrange(desc(abs(delta_pp))),
+            aes(label = description, hjust = if_else(comp_pp >= 0, -0.12, 1.12)),
+            size = 2.5, check_overlap = TRUE) +
+  scale_fill_manual(values = c("Same lineage, different expression" = "#0072B2",
+                               "Different lineages lead" = "#E69F00"), name = NULL) +
+  scale_size_area(max_size = 7, name = "|Total difference| (pp)") +
+  scale_x_continuous(expand = expansion(mult = 0.30)) +
+  labs(x = "Different lineages lead (percentage points)",
+       y = "Same lineage, different expression (percentage points)") +
+  theme_classic(base_size = 10) +
+  theme(legend.position = "top", legend.direction = "vertical")
+fig_shift
+ggsave("figures/06x_kegg_shift.svg", fig_shift, width = 7.5, height = 6)
+```
+
+> Falling diagonal: total difference = 0 (above, higher at vents). Rising diagonal: equal contribution from the two parts. 13 vent and 6 non-vent units.
+
+# B. Lineage turnover within KOs
+
+For each KO detected at both vent and non-vent units, are the same lineages expressing it? Lineage sets = lineages with the KO detected in >= `min_units` units of each habitat. Compared at class (L4) and group level. Sensitivity: 1, 2 and 3 units (a KO needs k of 13 vent but k of 6 non-vent units, so non-vent sets fill more easily).
+
+```{r turnover}
+#| message: true
+pair_det <- unit_expression(paired, c("cur_L4", "ko_id")) |>
+  left_join(select(units, unit, bin), by = "unit") |>
+  summarise(n_vent = sum(detected & bin == "Vent"), n_nonvent = sum(detected & bin == "Non-vent"),
+            .by = c(cur_L4, ko_id)) |>
+  left_join(distinct(paired, cur_L4, cur_group), by = "cur_L4")
+
+compare_sets <- function(min_units) {
+  pair_det |>
+    summarise(
+      L4_v = list(cur_L4[n_vent >= min_units]),    L4_n = list(cur_L4[n_nonvent >= min_units]),
+      G_v  = list(unique(cur_group[n_vent >= min_units])),
+      G_n  = list(unique(cur_group[n_nonvent >= min_units])),
+      .by = ko_id) |>
+    filter(lengths(L4_v) > 0, lengths(L4_n) > 0) |>        # KO seen in both habitats
+    mutate(jac_L4 = map2_dbl(L4_v, L4_n, \(a, b) length(intersect(a, b)) / length(union(a, b))),
+           jac_G  = map2_dbl(G_v, G_n, \(a, b) length(intersect(a, b)) / length(union(a, b))),
+           across(c(jac_L4, jac_G), \(j) case_when(j == 1 ~ "identical", j == 0 ~ "disjoint",
+                                                   .default = "partial"), .names = "{sub('jac', 'turnover', .col)}"),
+           min_units = min_units) |>
+    select(ko_id, min_units, jac_L4, jac_G, turnover_L4, turnover_G)
+}
+
+turnover <- map(1:3, compare_sets) |> list_rbind()
+
+turnover |>
+  pivot_longer(c(turnover_L4, turnover_G), names_to = "rank", values_to = "turnover") |>
+  count(min_units, rank, turnover) |>
+  mutate(frac = round(n / sum(n), 3), .by = c(min_units, rank)) |>
+  select(-n) |>
+  pivot_wider(names_from = turnover, values_from = frac, values_fill = 0)
+
+turnover |> summarise(n_ko = n(), median_jac_L4 = median(jac_L4), median_jac_G = median(jac_G),
+                      .by = min_units)
+```
+
+```{r fig-turnover}
+#| fig-width: 7
+#| fig-height: 3
+fig_turnover <- turnover |>
+  filter(min_units == 1) |>
+  pivot_longer(c(turnover_L4, turnover_G), names_to = "rank", values_to = "turnover") |>
+  mutate(rank = if_else(rank == "turnover_L4", "Class (L4)", "Group"),
+         turnover = factor(turnover, levels = c("identical", "partial", "disjoint"))) |>
+  ggplot(aes(rank, fill = turnover)) +
+  geom_bar(position = "fill", width = 0.7) +
+  scale_fill_manual(values = c(identical = "#0072B2", partial = "#56B4E9", disjoint = "#E69F00"),
+                    name = NULL) +
+  scale_y_continuous(labels = scales::percent) +
+  coord_flip() +
+  labs(x = NULL, y = "Share of KOs detected in both habitats") +
+  theme_minimal(base_size = 9) +
+  theme(legend.position = "top")
+fig_turnover
+ggsave("figures/06x_turnover.svg", fig_turnover, width = 7, height = 3)
+```
+
+# C. Excavata energy-metabolism KOs by site
+
+Every Excavata taxon-specific function whose KO is in KEGG Energy metabolism. Value = relative expression in each unit (function TPM / all protistan level-B-mapped TPM in the unit; KO split 1/*n*). Class and prokaryote-origin evidence come from 05 (the ALT_05e version used group-level classes and a gene-name regex). Open circles = prokaryote-origin evidence.
+
+```{r excavata}
+#| message: true
+energy_kos <- brite_map |> filter(description == "Energy metabolism") |> distinct(ko_id, ko_name)
+exc <- pair_class |>
+  filter(cur_group == "Excavata", class != "not_detected") |>
+  inner_join(energy_kos, by = "ko_id") |>
+  select(cur_L4, taxon, ko_id, ko_name, class, origin)
+count(exc, class, origin)
+
+ncat <- distinct(brite_map, ko_id, n_cat)
+rel <- kegg_unit |> summarise(mapped = sum(tpm), .by = unit) |>
+  right_join(paired |> filter(cur_group == "Excavata", ko_id %in% exc$ko_id) |>
+               left_join(ncat, by = "ko_id") |>
+               summarise(tpm = sum(scaledTPM / n_cat) / first(n_reps),
+                         .by = c(sample_unit, cur_L4, ko_id)) |>
+               rename(unit = sample_unit), by = "unit") |>
+  mutate(rel = tpm / mapped) |>
+  inner_join(exc, by = c("cur_L4", "ko_id")) |>
+  left_join(select(units, unit, habitat3, field), by = "unit")
+
+exc_table <- rel |>
+  mutate(site = str_remove(unit, "^[^_]+_[^_]+_")) |>
+  summarise(mean_vent = sum(rel[habitat3 == "Vent"]) / sum(units$habitat3 == "Vent"),
+            mean_plume = sum(rel[habitat3 == "Plume"]) / sum(units$habitat3 == "Plume"),
+            mean_background = sum(rel[habitat3 == "Background"]) / sum(units$habitat3 == "Background"),
+            n_vent_units = sum(habitat3 == "Vent" & rel > 0),
+            top_site = site[which.max(rel)],
+            .by = c(taxon, ko_id, ko_name, class, origin)) |>
+  arrange(class, desc(mean_vent))
+exc_table |> filter(class == "vent_only") |> head(20)
+```
+
+```{r fig-excavata}
+#| fig-width: 9.5
+#| fig-height: 12
+MIN_SHOW <- 1e-4   # 0.01% of protistan expression in at least one unit
+FLOOR <- 1e-5
+keep <- rel |> summarise(mx = max(rel), .by = c(cur_L4, ko_id)) |> filter(mx >= MIN_SHOW)
+unit_order <- units |> arrange(match(habitat3, order_habitat3), field, unit) |> pull(unit)
+
+exc_plot <- rel |>
+  semi_join(keep, by = c("cur_L4", "ko_id")) |>
+  mutate(gene = str_trunc(str_remove(str_extract(ko_name, "^[^;]+"), ",.*$"), 14),
+         row = glue("{gene} ({ko_id})"),
+         prok = if_else(origin == "prokaryote-origin evidence", "Prokaryote-origin evidence", "Other"),
+         unit = factor(unit, levels = unit_order),
+         class = factor(class, levels = CLASS_LEVELS))
+fig_exc <- ggplot(filter(exc_plot, rel > 0), aes(unit, row)) +
+  geom_point(aes(size = pmax(rel, FLOOR), colour = habitat3, shape = prok), stroke = 0.9) +
+  scale_shape_manual(values = c(Other = 16, "Prokaryote-origin evidence" = 1), name = NULL) +
+  scale_colour_manual(values = color_habitat3, name = NULL) +
+  scale_size(trans = "log10", range = c(0.3, 6), limits = c(FLOOR, NA),
+             labels = scales::label_percent(accuracy = 0.001, drop0trailing = TRUE),
+             name = "Share of protistan\nexpression (log)") +
+  scale_x_discrete(labels = \(x) str_remove(x, "^[^_]+_[^_]+_"), position = "top") +
+  facet_grid(class + taxon ~ ., scales = "free_y", space = "free_y", switch = "y",
+             labeller = labeller(taxon = label_wrap_gen(14))) +
+  labs(x = NULL, y = NULL) +
+  theme_minimal(base_size = 9) +
+  theme(axis.text.x.top = element_text(angle = 50, hjust = 0), axis.text.y = element_text(size = 7),
+        strip.placement = "outside", strip.text.y.left = element_text(angle = 0, hjust = 1, face = "bold"),
+        panel.border = element_rect(fill = NA, colour = "grey85"))
+fig_exc
+ggsave("figures/06x_excavata_energy_by_site.svg", fig_exc, width = 9.5,
+       height = 2 + n_distinct(paste(exc_plot$cur_L4, exc_plot$row)) * 0.13, limitsize = FALSE)
+```
+
+# D. Leading lineages and their KEGG level-B profiles
+
+Leaders = the `N_LEADERS` lineages with the highest mean share of unit expression in each habitat (vent; non-vent = plume + background), mean over every unit of the habitat (absent = 0). Profiles: each leader's expression split across level-B categories within each unit where the lineage is detected, averaged over those units.
+
+```{r leaders}
+#| message: true
+N_LEADERS <- 10
+tax_unit <- unit_expression(paired, c("cur_group", "cur_L4"))
+
+tax_hab <- complete_units(tax_unit, units, c("cur_group", "cur_L4")) |>   # units carry `bin`
+  summarise(mean_share = mean(share), median_share = median(share), max_share = max(share),
+            occ = mean(detected), .by = c(cur_group, cur_L4, bin)) |>
+  mutate(taxon = taxon_label_unique(cur_L4))
+
+dominance <- tax_hab |>
+  arrange(bin, desc(mean_share)) |>
+  mutate(cumul = cumsum(mean_share), .by = bin) |>
+  summarise(n_taxa_50 = sum(cumul < 0.5) + 1L, n_taxa_80 = sum(cumul < 0.8) + 1L,
+            n_taxa_detected = sum(mean_share > 0), .by = bin)
+dominance
+
+top_in <- \(b) tax_hab |> filter(bin == b) |> slice_max(mean_share, n = N_LEADERS) |> pull(cur_L4)
+leaders <- union(top_in("Vent"), top_in("Non-vent"))
+message(glue("{length(leaders)} leaders; {length(intersect(top_in('Vent'), top_in('Non-vent')))} lead in both habitats"))
+
+tax_hab |>
+  filter(cur_L4 %in% leaders) |>
+  select(cur_group, taxon, bin, mean_share, median_share, occ) |>
+  pivot_wider(names_from = bin, values_from = c(mean_share, median_share, occ)) |>
+  mutate(across(starts_with(c("mean", "median")), \(x) round(100 * x, 2)))
+```
+
+```{r fig-leaders}
+#| fig-width: 8
+#| fig-height: 6
+fig_leaders <- complete_units(filter(tax_unit, cur_L4 %in% leaders), units, c("cur_group", "cur_L4")) |>
+  mutate(taxon = taxon_label_unique(cur_L4),
+         cur_group = factor(cur_group, levels = SUPERGROUP_0_ordering)) |>
+  arrange(cur_group, taxon) |>
+  mutate(taxon = fct_rev(fct_inorder(taxon))) |>
+  ggplot(aes(taxon, share)) +
+  stat_summary(aes(group = bin), fun = median, fun.min = median, fun.max = median,
+               geom = "crossbar", width = 0.6, linewidth = 0.3, colour = "grey30",
+               position = position_dodge(width = 0.7)) +
+  geom_point(aes(fill = cur_group, shape = bin, group = bin), size = 1.9, alpha = 0.85,
+             position = position_jitterdodge(jitter.width = 0.15, jitter.height = 0,
+                                             dodge.width = 0.7, seed = 1)) +
+  scale_fill_manual(values = tax_color_metaT, name = NULL) +
+  scale_shape_manual(values = c(Vent = 24, `Non-vent` = 21), name = NULL) +
+  scale_y_continuous(labels = scales::percent) +
+  guides(fill = guide_legend(override.aes = list(shape = 21))) +
+  coord_flip() +
+  labs(y = "Share of unit expression", x = NULL) +
+  theme_classic(base_size = 10)
+fig_leaders
+ggsave("figures/06x_leaders.svg", fig_leaders, width = 8, height = 6)
+```
+
+> Each point is one unit (zero where the lineage is absent); bars mark the habitat median.
+
+```{r leader-kegg}
+#| message: true
+lineage_detected <- filter(tax_unit, detected) |> distinct(unit, cur_L4)
+
+leader_kegg <- kegg_unit |>
+  filter(cur_L4 %in% leaders) |>
+  semi_join(lineage_detected, by = c("unit", "cur_L4")) |>
+  mutate(taxon_share = tpm / sum(tpm), .by = c(unit, cur_L4)) |>
+  select(unit, bin, cur_L4, description, taxon_share) |>
+  complete(nesting(unit, bin, cur_L4), description, fill = list(taxon_share = 0)) |>
+  summarise(mean_taxon_share = mean(taxon_share), n_units = n_distinct(unit),
+            .by = c(bin, cur_L4, description)) |>
+  left_join(distinct(paired, cur_L4, cur_group), by = "cur_L4") |>
+  mutate(taxon = taxon_label_unique(cur_L4))
+
+top_cats <- kegg_unit |>
+  summarise(s = sum(share), .by = description) |>
+  slice_max(s, n = 20) |> pull(description)
+```
+
+```{r fig-leader-kegg}
+#| fig-width: 8
+#| fig-height: 9
+fig_leader_kegg <- leader_kegg |>
+  filter(description %in% top_cats) |>
+  mutate(cur_group = factor(cur_group, levels = SUPERGROUP_0_ordering)) |>
+  arrange(cur_group, taxon) |>
+  mutate(row = fct_inorder(as.character(glue("{taxon}\n{bin} (n = {n_units})"))),
+         description = factor(description, levels = rev(top_cats))) |>
+  ggplot(aes(description, row, fill = mean_taxon_share)) +
+  geom_tile(colour = "grey10", linewidth = 0.3) +
+  geom_text(aes(label = if_else(mean_taxon_share >= 0.02, sprintf("%.0f", 100 * mean_taxon_share), "")),
+            size = 2.6) +
+  scale_fill_gradient(low = "#eedac3", high = "#711518", labels = scales::percent,
+                      name = "% of lineage's\nmapped expression") +
+  facet_grid(rows = vars(taxon), scales = "free", space = "free") +
+  labs(x = NULL, y = NULL) +
+  theme_minimal(base_size = 9) +
+  theme(panel.grid = element_blank(), strip.text.y = element_blank(),
+        axis.text.x = element_text(angle = 90, hjust = 1, size = 7))
+fig_leader_kegg
+ggsave("figures/06x_leader_kegg.svg", fig_leader_kegg, width = 8, height = 9)
+```
+
+```{r fig-leader-dumbbell}
+#| fig-width: 11
+#| fig-height: 9
+#| warning: false
+dumbbell_taxa <- leader_kegg |> distinct(bin, cur_L4, n_units) |>
+  pivot_wider(names_from = bin, values_from = n_units, values_fill = 0) |>
+  filter(Vent >= 2, `Non-vent` >= 2)
+message(glue("Dumbbell: {nrow(dumbbell_taxa)} of {length(leaders)} leaders have >= 2 units in each habitat"))
+
+db <- leader_kegg |>
+  semi_join(dumbbell_taxa, by = "cur_L4") |>
+  filter(description %in% top_cats) |>
+  left_join(select(dumbbell_taxa, cur_L4, n_v = Vent, n_n = `Non-vent`), by = "cur_L4") |>
+  mutate(cur_group = factor(cur_group, levels = SUPERGROUP_0_ordering),
+         panel = as.character(glue("{taxon}\nvent n = {n_v}, non-vent n = {n_n}")),
+         description = factor(description, levels = rev(top_cats))) |>
+  arrange(cur_group, taxon) |>
+  mutate(panel = fct_inorder(panel))
+db_wide <- db |> select(panel, description, bin, mean_taxon_share) |>
+  pivot_wider(names_from = bin, values_from = mean_taxon_share)
+
+fig_leader_dumbbell <- ggplot(db_wide, aes(y = description)) +
+  geom_segment(aes(x = `Non-vent`, xend = Vent, yend = description), colour = "grey70", linewidth = 0.6) +
+  geom_point(data = db, aes(x = mean_taxon_share, colour = bin), size = 1.8) +
+  facet_wrap(~ panel, ncol = 4) +
+  scale_colour_manual(values = color_bin, name = NULL) +
+  scale_x_continuous(labels = scales::percent, breaks = scales::breaks_pretty(3)) +
+  labs(x = "Share of the lineage's mapped expression", y = NULL) +
+  theme_bw(base_size = 8) +
+  theme(panel.grid.minor = element_blank(), legend.position = "top", strip.text = element_text(size = 6.5))
+fig_leader_dumbbell
+ggsave("figures/06x_leader_kegg_dumbbell.svg", fig_leader_dumbbell, width = 11, height = 9)
+```
+
+> A long line = the same lineage expresses a different mix in the two habitats. Long lines in most panels = a within-lineage shift (Translation is the candidate); in one or two panels = lineage-specific.
+
+# E. Low-repertoire lineages with vent functions
+
+Companion to Fig S5 (06), which shows lineages with >= 50 detected functions. These are lineages below 50 that still carry >= 5 *vent* functions. With 15 functions, one function moves a bar by about 7 percentage points.
+
+```{r fig-low-repertoire}
+#| fig-width: 6
+#| fig-height: 5
+#| message: true
+MIN_FUN_BARS <- 50
+MIN_VENT_SIGNAL <- 5
+low <- read_csv("output-tables/06_lineage_classes.csv", show_col_types = FALSE) |>
+  filter(n_fun < MIN_FUN_BARS, vent >= MIN_VENT_SIGNAL)
+message(glue("{nrow(low)} lineages below {MIN_FUN_BARS} functions with >= {MIN_VENT_SIGNAL} vent functions"))
+low |> select(taxon, cur_group, n_fun, vent, plume, shared, background) |> arrange(desc(vent))
+
+class_pal4 <- c(vent = "#7A1F45", plume = "#C08A2E", shared = "grey70", background = "#1F5556")
+fig_low <- low |>
+  pivot_longer(c(vent, plume, shared, background), names_to = "cl", values_to = "n") |>
+  mutate(cl = factor(cl, levels = names(class_pal4)),
+         taxon = fct_reorder(taxon, n_fun),
+         cur_group = factor(cur_group, levels = SUPERGROUP_0_ordering)) |>
+  ggplot(aes(n / n_fun, taxon, fill = cl)) +
+  geom_col(width = 0.8) +
+  geom_text(data = \(d) distinct(d, cur_group, taxon, n_fun), aes(x = 1.01, y = taxon, label = n_fun),
+            inherit.aes = FALSE, hjust = 0, size = 2.4) +
+  scale_fill_manual(values = class_pal4, labels = str_to_sentence, name = NULL) +
+  scale_x_continuous(labels = scales::percent, expand = expansion(mult = c(0, 0.08))) +
+  facet_grid(cur_group ~ ., scales = "free_y", space = "free_y") +
+  labs(x = "Share of the lineage's detected functions", y = NULL) +
+  theme_minimal(base_size = 9) +
+  theme(panel.grid.major.y = element_blank(), legend.position = "top",
+        strip.text.y = element_text(angle = 0, hjust = 0, face = "bold"))
+fig_low
+ggsave("figures/06x_low_repertoire.svg", fig_low, width = 6, height = 5)
+```
+
+# Save
+
+```{r save}
+write_csv(shift_decomp, "output-tables/06x_kegg_shift_decomposition.csv")
+write_csv(turnover, "output-tables/06x_turnover.csv")
+write_csv(exc_table, "output-tables/06x_excavata_energy_kos.csv")
+write_csv(dominance, "output-tables/06x_dominance.csv")
+write_csv(leader_kegg, "output-tables/06x_leader_kegg_profiles.csv")
+write_csv(low, "output-tables/06x_low_repertoire.csv")
+```
+
+```{r session-info}
+sessionInfo()
+```
