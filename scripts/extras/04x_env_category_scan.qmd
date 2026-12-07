@@ -1,0 +1,352 @@
+---
+title: "04x — Functional categories along the vent gradient (moved out of 04)"
+date: last-modified
+format:
+  html:
+    toc: true
+    code-fold: show
+    df-print: paged
+editor: source
+---
+
+<!-- Moved from scripts/04_taxonomy_vs_function.qmd on 2026-12-07 (Sarah: "Move to extras/").
+     Kept reproducible, out of the paper: 1 of 72 COG tests (COG E vs temperature) passes BH;
+     0 of 63 KEGG tests; KEGG amino acid metabolism trends the same way but q = 0.23.
+     Was Figure S4 and Table S3f. Self-contained: rebuilds the vent predictors the same way 04 does. -->
+
+```{r setup}
+#| message: false
+#| warning: false
+source(Find(file.exists, c("_setup.R", "../_setup.R", "scripts/_setup.R")))  # works from root, scripts/ or scripts/extras/
+```
+
+```{r configure}
+FIELDS_IN_SCOPE <- c("Gorda Ridge", "Von Damm", "Piccard")
+UNIT_COL <- "sample_unit"
+ENV_VARS <- c("TEMP", "pH", "CH4", "Mg")
+ENV_MODEL_VARS <- c("TEMP", "pH", "log10_CH4", "Mg")
+```
+
+```{r shared-prep}
+#| message: true
+paired_mod <- load_paired()
+unit_design <- paired_mod |>
+  distinct(unit = .data[[UNIT_COL]], field, vent_bin, n_reps)
+stopifnot(!anyDuplicated(unit_design$unit))
+n_vent <- sum(unit_design$vent_bin == "Vent")
+```
+
+# Vent predictors (same as 04)
+
+## Get one environmental parameter row per vent unit
+
+From `sample_meta` (`config/sample_metadata.csv`), combine environmental parameters and average duplicates. When tehre are two values, these are averaged (Lotsoshrimp, Ravelin2). For missing values, using an impute approach, where a measurement from the same field and sample type will be used in place of an NA. Likely averaged across similar samples. 
+
+```{r q1-env-vent}
+#| message: true
+env_vent <- sample_meta |>
+  filter(habitat == "Vent", raw_label %in% unit_design$unit) |> # Vents only
+  group_by(unit = raw_label, field) |>
+  summarise(across(dplyr::all_of(ENV_VARS), \(x) mean(x, na.rm = TRUE)),
+                   n_meta_rows = n(), .groups = "drop") |>
+  # mean  an all-NA vector is NaN - change to NA
+  mutate(across(dplyr::all_of(ENV_VARS), \(x) if_else(is.nan(x), NA_real_, x)))
+
+# stopifnot(nrow(env_vent) == n_vent) # DUP CHECK
+
+# Flag first, then fill with the same-field vent mean.
+## Add imputed values
+env_vent <- env_vent |>
+  mutate(across(dplyr::all_of(ENV_VARS), is.na, .names = "{.col}_imputed")) |>
+  group_by(field) |>
+  mutate(across(dplyr::all_of(ENV_VARS),
+                \(x) dplyr::coalesce(x, mean(x, na.rm = TRUE)))) |>
+  ungroup()
+
+env_vent |>
+  filter(if_any(ends_with("_imputed"))) |>
+  select(unit, field, ends_with("_imputed")) |>
+  print()
+
+env_vent |> arrange(field, unit) |>
+  select(unit, field, all_of(ENV_VARS), n_meta_rows) |>
+  print(n = Inf)
+```
+
+## Transform data, check collinearity, standardize across parameters
+
+CH4 spans three orders of magnitude and enters as log10. Everything is z-scored centered/normalized.
+
+Assuming Variane inflation factor (VIF) is 10; this will help us figure out how the variance of an estimated regression increases because of collinearity. When two variables are linearly related, it can cuase issues inflating results, etc. 
+```{r q1-predictors}
+#| message: true
+env_model <- env_vent |>
+  mutate(log10_CH4 = log10(CH4)) |>
+  select(unit, field, dplyr::all_of(ENV_MODEL_VARS)) |>
+  mutate(across(dplyr::all_of(ENV_MODEL_VARS), \(x) as.numeric(scale(x))))
+
+# Pairwise correlation among candidates: expect TEMP and Mg to be tightly (negatively) coupled, because both index the fraction of vent fluid in the sample.
+stats::cor(env_model[ENV_MODEL_VARS], method = "spearman") |> round(2) |> print()
+
+env_keep <- vif_select(env_model[ENV_MODEL_VARS], thresh = 10)
+
+message(glue::glue("Retained after VIF < 10: {paste(env_keep, collapse = ', ')}"))
+```
+
+> Retained after VIF < 10: TEMP, pH, Mg.
+
+`vif` application is code that will remove environmental predictors that are redundant in the downstream dbRDA. Considers the `Variance inflation factor`. Collinear predictors were removed by iteratively dropping the variable with the highest variance inflation factor until all VIFs were < 10 (Dormann et al. 2013); the retained variables were then forward-selected (Blanchet et al. 2008). *Even after scaling we need to drop the CH4*
+
+
+# Functional category composition along the vent gradient
+
+*Which functional categories shift in share of expression along the vent gradient?* Each COG category's rclr share across the 13 vent units is rank-correlated (Spearman, permutation p) with each retained environmental variable, and all category x variable tests are BH-corrected as one family. The same scan on KEGG BRITE level-B categories, an independent annotation of the same transcripts, is the check on any COG hit. One association clears BH: **amino acid transport and metabolism (COG E) takes a larger share of expression at higher temperature**, and KEGG Amino acid metabolism moves the same way. Temperature, Mg and pH all trace the hydrothermal fluid fraction, so the weaker E correlations with Mg and pH are the same signal, not separate results. With 13 units this is exploratory, and "larger share" means a larger fraction of expression, not more transcripts per cell.
+
+```{r category-config}
+# COG functional categories (Galperin et al. 2021, Nucleic Acids Res 49:D274-D281). Single letters, as eggNOG-mapper emits them.
+COG_DESCRIPTIONS <- c(
+  J = "Translation, ribosomal structure and biogenesis",
+  A = "RNA processing and modification",
+  K = "Transcription",
+  L = "Replication, recombination and repair",
+  B = "Chromatin structure and dynamics",
+  D = "Cell cycle control, cell division, chromosome partitioning",
+  Y = "Nuclear structure",
+  V = "Defense mechanisms",
+  T = "Signal transduction mechanisms",
+  M = "Cell wall/membrane/envelope biogenesis",
+  N = "Cell motility",
+  Z = "Cytoskeleton",
+  W = "Extracellular structures",
+  U = "Intracellular trafficking, secretion, vesicular transport",
+  O = "Post-translational modification, protein turnover, chaperones",
+  X = "Mobilome: prophages, transposons",
+  C = "Energy production and conversion",
+  G = "Carbohydrate transport and metabolism",
+  E = "Amino acid transport and metabolism",
+  F = "Nucleotide transport and metabolism",
+  H = "Coenzyme transport and metabolism",
+  I = "Lipid transport and metabolism",
+  P = "Inorganic ion transport and metabolism",
+  Q = "Secondary metabolites biosynthesis, transport, catabolism",
+  R = "General function prediction only",
+  S = "Function unknown")
+
+N_PERM_CAT <- 9999                                  # permutations per correlation
+
+# KO -> KEGG BRITE level B; animal-centric classes (Organismal Systems, Human Diseases) and non-pathways removed
+KEGG_BRITE_FILE <- "data/external/ko00001.keg"
+KEGG_EXCLUDE_A  <- c("09150", "09160", "09180", "09190")
+
+# The reported result and its KEGG counterpart
+FOCUS_VAR  <- "TEMP"
+FOCUS_COG  <- "E"       # Amino acid transport and metabolism
+FOCUS_KEGG <- "09105"   # Amino acid metabolism
+
+sig_color <- "#346D6E"   # _brand.yml deep-teal
+```
+
+Spearman rho per category against one variable. The p-value shuffles the variable across units, so the null keeps each category's own distribution and only breaks its link to the variable.
+
+```{r category-spearman-fn}
+spearman_perm <- function(z, x, n_perm = N_PERM_CAT) {
+  stopifnot(nrow(z) == length(x))
+  # a category with the same value in every unit has no ranks to correlate
+  keep <- apply(z, 2, \(col) stats::sd(col) > 0)
+  if (any(!keep)) {
+    message(glue::glue("  dropped {sum(!keep)} zero-variance feature(s): ",
+                       "{paste(colnames(z)[!keep], collapse = ', ')}"))
+  }
+  z <- z[, keep, drop = FALSE]
+  if (ncol(z) == 0) stop("No variable features left to correlate.", call. = FALSE)
+
+  rz  <- scale(apply(z, 2, rank))
+  rx  <- as.numeric(scale(rank(x)))
+  n   <- length(x)
+  rho <- as.vector(crossprod(rz, rx)) / (n - 1)
+
+  perm <- replicate(n_perm, sample(rx))         # units x n_perm
+  null <- abs(crossprod(rz, perm)) / (n - 1)     # features x n_perm
+  tibble::tibble(feature = colnames(z),
+                 rho     = rho,
+                 p_perm  = (1 + rowSums(null >= abs(rho))) / (1 + n_perm))
+}
+```
+
+## COG scan
+
+A transcript with several COG letters (e.g. `"BDLTU"`) splits its scaledTPM equally across them. Categories are summed per biological unit (`sum / n_reps`) and the units x category matrix is rclr-transformed. All 26 categories are kept, including `R` and `S`, because the CLR reference needs the whole composition.
+
+```{r category-cog}
+#| message: true
+if (!"COG_category" %in% names(paired_mod)) {
+  stop("`COG_category` is not in the annotation table. This section needs the eggNOG ",
+       "COG column carried from long_frenemies_annot_tax.", call. = FALSE)
+}
+# transcript id for the support counts; fall back to counting rows
+TX_ID <- c("SEQ_ID", "SequenceID")[c("SEQ_ID", "SequenceID") %in% names(paired_mod)][1]
+
+cog_split <- paired_mod |>
+  filter(vent_bin == "Vent", !is.na(COG_category), !COG_category %in% c("", "-")) |>
+  mutate(.txid = if (!is.na(TX_ID)) .data[[TX_ID]] else row_number(),
+         n_cog = nchar(COG_category)) |>
+  separate_longer_position(COG_category, width = 1) |>
+  rename(cog = COG_category) |>
+  mutate(scaledTPM = scaledTPM / n_cog)
+
+cog_mat <- cog_split |>
+  group_by(unit = .data[[UNIT_COL]], n_reps, cog) |>
+  summarise(tpm = sum(scaledTPM) / first(n_reps), .groups = "drop") |>
+  select(-n_reps) |>
+  pivot_wider(names_from = cog, values_from = tpm, values_fill = 0) |>
+  tibble::column_to_rownames("unit") |>
+  as.matrix()
+cog_mat <- cog_mat[env_model$unit, , drop = FALSE]   # align rows to the dbRDA predictors
+cog_z   <- rclr_transform(cog_mat)
+
+cog_support <- cog_split |>
+  summarise(n_transcripts = n_distinct(.txid), n_kos = n_distinct(ko_id),
+            total_tpm = sum(scaledTPM), .by = cog) |>
+  mutate(pct_tpm = round(100 * total_tpm / sum(total_tpm), 2),
+         description = unname(COG_DESCRIPTIONS[cog])) |>
+  arrange(desc(total_tpm))
+
+set.seed(params$seed)
+cog_gradient <- purrr::map_dfr(env_keep, \(v)
+  spearman_perm(cog_z, env_model[[v]]) |> mutate(variable = v, .before = 1)) |>
+  rename(cog = feature) |>
+  mutate(q_bh = stats::p.adjust(p_perm, method = "BH")) |>   # one family: every category x variable
+  left_join(select(cog_support, cog, description, n_kos, n_transcripts, pct_tpm), by = "cog") |>
+  mutate(direction   = if_else(rho < 0, "decreases", "increases"),
+         significant = q_bh <= params$fdr_alpha) |>
+  arrange(q_bh)
+
+message(glue::glue("{nrow(cog_mat)} vent units x {ncol(cog_mat)} COG categories; ",
+                   "{sum(cog_gradient$significant)} of {nrow(cog_gradient)} tests clear BH q <= {params$fdr_alpha}"))
+```
+
+## KEGG check
+
+Same build with KEGG BRITE level-B categories. A KO in *n* level-B categories splits its scaledTPM equally across them; KOs with no retained category drop out, so the composition is over mapped expression only.
+
+```{r category-kegg}
+#| message: true
+#| warning: false
+if (!file.exists(KEGG_BRITE_FILE)) {
+  stop("`", KEGG_BRITE_FILE, "` not found. Download the KEGG BRITE KO hierarchy once, e.g.\n",
+       "  curl -o ", KEGG_BRITE_FILE, " \"https://rest.kegg.jp/get/br:ko00001\"\n",
+       "then re-run.", call. = FALSE)
+}
+# >SKH: shared parser R/kegg.R (same map 05, 05b and 06 use; 2026-10-12)
+brite_map <- read_brite_level_b(KEGG_BRITE_FILE, exclude_a = KEGG_EXCLUDE_A) |>
+  select(ko_id, kegg_a, kegg, description, n_cat)
+
+kegg_split <- paired_mod |>
+  filter(vent_bin == "Vent") |>
+  transmute(unit = .data[[UNIT_COL]], n_reps, ko_id, scaledTPM,
+            .txid = if (!is.na(TX_ID)) .data[[TX_ID]] else row_number()) |>
+  inner_join(brite_map, by = "ko_id", relationship = "many-to-many") |>
+  mutate(scaledTPM = scaledTPM / n_cat)
+
+# mass conservation: splitting across categories must not create or lose TPM
+vent_ko_tpm <- paired_mod |> filter(vent_bin == "Vent")
+mapped_tpm  <- sum(vent_ko_tpm$scaledTPM[vent_ko_tpm$ko_id %in% brite_map$ko_id])
+stopifnot(isTRUE(all.equal(sum(kegg_split$scaledTPM), mapped_tpm)))
+
+kegg_mat <- kegg_split |>
+  summarise(tpm = sum(scaledTPM) / first(n_reps), .by = c(unit, n_reps, kegg)) |>
+  select(-n_reps) |>
+  pivot_wider(names_from = kegg, values_from = tpm, values_fill = 0) |>
+  tibble::column_to_rownames("unit") |>
+  as.matrix()
+kegg_mat <- kegg_mat[env_model$unit, , drop = FALSE]
+kegg_z   <- rclr_transform(kegg_mat)
+
+kegg_support <- kegg_split |>
+  summarise(n_transcripts = n_distinct(.txid), n_kos = n_distinct(ko_id),
+            total_tpm = sum(scaledTPM), .by = c(kegg, description)) |>
+  mutate(pct_tpm = round(100 * total_tpm / sum(total_tpm), 2)) |>
+  arrange(desc(total_tpm))
+
+set.seed(params$seed)
+kegg_gradient <- purrr::map_dfr(env_keep, \(v)
+  spearman_perm(kegg_z, env_model[[v]]) |> mutate(variable = v, .before = 1)) |>
+  rename(kegg = feature) |>
+  mutate(q_bh = stats::p.adjust(p_perm, method = "BH")) |>
+  left_join(select(kegg_support, kegg, description, n_kos, n_transcripts, pct_tpm), by = "kegg") |>
+  mutate(direction   = if_else(rho < 0, "decreases", "increases"),
+         significant = q_bh <= params$fdr_alpha) |>
+  arrange(q_bh)
+
+message(glue::glue(
+  "{round(100 * mapped_tpm / sum(vent_ko_tpm$scaledTPM), 1)}% of vent KO TPM maps to a KEGG level-B category; ",
+  "{sum(kegg_gradient$significant)} of {nrow(kegg_gradient)} tests clear BH q <= {params$fdr_alpha}"))
+```
+
+## Result
+
+```{r category-result}
+# flag it if a re-run moves the top COG hit away from the one this section describes
+top_cog <- slice_min(cog_gradient, q_bh, n = 1, with_ties = FALSE)
+if (top_cog$cog != FOCUS_COG || top_cog$variable != FOCUS_VAR) {
+  warning("Top COG association is now ", top_cog$cog, " vs ", top_cog$variable,
+          ", not ", FOCUS_COG, " vs ", FOCUS_VAR, ". Update the text above.", call. = FALSE)
+}
+
+focus <- bind_rows(
+  cog  = cog_gradient  |> filter(cog == FOCUS_COG, variable == FOCUS_VAR) |>
+           mutate(n_tests = nrow(cog_gradient)) |> rename(category = cog),
+  kegg = kegg_gradient |> filter(kegg == FOCUS_KEGG, variable == FOCUS_VAR) |>
+           mutate(n_tests = nrow(kegg_gradient)) |> rename(category = kegg),
+  .id = "annotation") |>
+  select(annotation, category, description, variable, rho, p_perm, q_bh, n_tests, pct_tpm)
+focus
+```
+
+> For results: rho, q and the family size (`n_tests`) for COG E; the KEGG line as agreement in direction; and `pct_tpm`, the share of vent expression the category carries. The full families are in `04_cog_category_gradient.csv` and `04_kegg_category_gradient.csv`.
+
+
+## Figure S4 
+
+```{r category-figure}
+#| fig-width: 5
+#| fig-height: 4
+#| fig-cap: "Share of expression assigned to COG E (amino acid transport and metabolism) in each of the 13 vent units against fluid temperature, colored by vent field. Statistics are from the exploratory scan: Spearman rho with permutation p, BH-corrected across all COG category x variable tests; the KEGG line is the same test on KEGG Amino acid metabolism, corrected across the KEGG family. The line is a least-squares guide only."
+focus_pts <- tibble(unit = rownames(cog_z), rclr = cog_z[, FOCUS_COG]) |>
+  left_join(transmute(env_vent, unit, field, env_value = .data[[FOCUS_VAR]]), by = "unit")
+
+ggplot(focus_pts, aes(env_value, rclr)) +
+  geom_smooth(method = "lm", se = FALSE, formula = y ~ x, linewidth = 0.4, colour = sig_color) +
+  geom_point(aes(fill = field), shape = 21, size = 2.8, colour = "grey20") +
+  scale_fill_manual(values = color_field, name = NULL) +
+  labs(x = "Temperature (°C)", y = "rclr share of expression, COG E",
+       title = "Amino acid transport and metabolism vs. temperature",
+       subtitle = with(focus, glue::glue(
+         "COG E: rho = {round(rho[1], 2)}, q = {signif(q_bh[1], 2)} ({n_tests[1]} tests)\n",
+         "KEGG Amino acid metabolism: rho = {round(rho[2], 2)}, q = {signif(q_bh[2], 2)} ({n_tests[2]} tests)"))) +
+  theme_bw(base_size = 10) +
+  theme(panel.grid.minor = element_blank(), plot.subtitle = element_text(size = 8))
+# ggsave("figures/aa-transport-temp.svg", width = 5, height = 4, device = "svg", limitsize = FALSE)
+```
+
+For transcripts within the KEGG Amino Acid metabolism categories, the number of transcripts expressed increases with increasing temperature. 
+
+```{r category-write}
+readr::write_csv(cog_support,   "output-tables/04x_cog_category_support.csv")
+readr::write_csv(cog_gradient,  "output-tables/04x_cog_category_gradient.csv")
+readr::write_csv(kegg_support,  "output-tables/04x_kegg_category_support.csv")
+readr::write_csv(kegg_gradient, "output-tables/04x_kegg_category_gradient.csv")
+```
+
+
+
+## QC
+
+```{r qc}
+stopifnot(
+  nrow(env_vent) == n_vent, !anyNA(env_model[ENV_MODEL_VARS]),
+  identical(rownames(cog_z), env_model$unit), identical(rownames(kegg_z), env_model$unit),
+  all(cog_gradient$q_bh >= cog_gradient$p_perm - 1e-9),
+  all(kegg_gradient$q_bh >= kegg_gradient$p_perm - 1e-9)
+)
+```

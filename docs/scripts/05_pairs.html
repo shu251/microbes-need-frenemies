@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.8.26">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="dcterms.date" content="2026-12-07">
+
+<title>05 - Taxon-specific functions: detection, habitat classes and the depth-thinned null – Frenemies metaT</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../scripts/06_vent_signature.html" rel="next">
+<link href="../scripts/04_taxonomy_vs_function.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/axe/axe-check.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-587c61ba64f3a5504c4d52d930310e48.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-dark-b758ccaa5987ceb1b75504551e579abf.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-587c61ba64f3a5504c4d52d930310e48.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-630902441e0d51785391200e57e8269d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-dark-630902441e0d51785391200e57e8269d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-630902441e0d51785391200e57e8269d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<link href="../site_libs/pagedtable-1.1/css/pagedtable.css" rel="stylesheet">
+<script src="../site_libs/pagedtable-1.1/js/pagedtable.js"></script>
+
+
+</head>
+
+<body class="nav-sidebar docked nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="../index.html">
+    <span class="navbar-title">Frenemies metaT</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link active" href="../index.html" aria-current="page"> 
+<span class="menu-text">Overview</span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../scripts/04_taxonomy_vs_function.html">Analyses</a></li><li class="breadcrumb-item"><a href="../scripts/05_pairs.html">05 - Taxon-specific functions: detection, habitat classes and the depth-thinned null</a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto">
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Frenemies: microeukaryote metatranscriptomes at deep-sea hydrothermal vents</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Data</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../scripts/01_metat-analysis-eukrhythmic.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">01 - metaT overview &amp; import (eukrhythmic-to-tximport)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../scripts/02_taxonomy_grain_ladder.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">02 — Taxonomic curation and grain ladder</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../scripts/03_metat-data-overview.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">03 — metaT data overview</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Analyses</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../scripts/04_taxonomy_vs_function.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">04 — Taxonomy vs.&nbsp;function across habitats and the vent environment</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../scripts/05_pairs.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">05 - Taxon-specific functions: detection, habitat classes and the depth-thinned null</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../scripts/06_vent_signature.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">06 - Vent signature of taxon-specific functions</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../scripts/07_trophic_panel.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">07 - Trophic-mode panel: taxon-specific functions by class and lineage</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#data" id="toc-data" class="nav-link active" data-scroll-target="#data">Data</a></li>
+  <li><a href="#detection-and-habitat-classes" id="toc-detection-and-habitat-classes" class="nav-link" data-scroll-target="#detection-and-habitat-classes">Detection and habitat classes</a>
+  <ul class="collapse">
+  <li><a href="#evidence-of-prokaryote-origin" id="toc-evidence-of-prokaryote-origin" class="nav-link" data-scroll-target="#evidence-of-prokaryote-origin">Evidence of prokaryote origin</a></li>
+  </ul></li>
+  <li><a href="#depth-thinned-null" id="toc-depth-thinned-null" class="nav-link" data-scroll-target="#depth-thinned-null">Depth-thinned null</a></li>
+  <li><a href="#check-against-the-alt-scripts" id="toc-check-against-the-alt-scripts" class="nav-link" data-scroll-target="#check-against-the-alt-scripts">Check against the ALT scripts</a></li>
+  <li><a href="#save" id="toc-save" class="nav-link" data-scroll-target="#save">Save</a></li>
+  <li><a href="#qc" id="toc-qc" class="nav-link" data-scroll-target="#qc">QC</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../scripts/04_taxonomy_vs_function.html">Analyses</a></li><li class="breadcrumb-item"><a href="../scripts/05_pairs.html">05 - Taxon-specific functions: detection, habitat classes and the depth-thinned null</a></li></ol></nav>
+<div class="quarto-title">
+<div class="quarto-title-block"><div><h1 class="title">05 - Taxon-specific functions: detection, habitat classes and the depth-thinned null</h1><button type="button" class="btn code-tools-button dropdown-toggle" id="quarto-code-tools-menu" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi"></i> Code</button><ul class="dropdown-menu dropdown-menu-end" aria-labelelledby="quarto-code-tools-menu"><li><a id="quarto-show-all-code" class="dropdown-item" href="javascript:void(0)" role="button">Show All Code</a></li><li><a id="quarto-hide-all-code" class="dropdown-item" href="javascript:void(0)" role="button">Hide All Code</a></li><li><hr class="dropdown-divider"></li><li><a id="quarto-view-source" class="dropdown-item" href="javascript:void(0)" role="button">View Source</a></li></ul></div></div>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+    <div>
+    <div class="quarto-title-meta-heading">Published</div>
+    <div class="quarto-title-meta-contents">
+      <p class="date">December 7, 2026</p>
+    </div>
+  </div>
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>This script builds the one table the rest of the presence/absence chain reads (06 vent signature, 07 trophic panel). A <strong>taxon-specific function</strong> is one lineage (curated rank 4, <code>cur_L4</code>) x one KO. Its expression in a sample unit is the sum of its <strong>transcripts</strong>, averaged over replicate libraries.</p>
+<p>Rules (all from <code>config/params.yml</code>):</p>
+<ul>
+<li><strong>Detected</strong> in a unit: &gt;= <code>detect_min_tpm</code> (1) scaledTPM and &gt;= <code>detect_min_per_million</code> (10) per million of the unit’s retained expression.</li>
+<li><strong>Habitats</strong>: Vent, Plume, Background (<code>habitat3</code>). Vent-influenced = Vent + Plume.</li>
+<li><strong>Class</strong> (“appeared” rule, <code>min_units</code> = 1): <code>vent_only</code> (at &gt;= 1 vent unit, never in background; plume allowed), <code>plume_only</code> (plume only, never at a vent or in background), <code>shared</code> (vent or plume, and background), <code>background_only</code>, <code>not_detected</code>. Plume-only functions got their own class on 2026-12-07 (Sarah): they were 52% of the old vent-influenced class.</li>
+<li><strong>Depth-thinned null</strong>: are the class counts different from what the same units give when habitat labels are shuffled within field, after thinning every unit to a common depth?</li>
+</ul>
+<p>Outputs (<code>output-tables/</code>): <code>05_pair_unit.csv.gz</code> (unit x function expression), <code>05_pair_class.csv</code> (one row per function), <code>05_null_counts.csv</code> and <code>05_null_features.csv</code> (null summary and per-function robustness).</p>
+<div class="cell">
+<details open="" class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="cf">if</span> (<span class="fu">file.exists</span>(<span class="st">"_setup.R"</span>)) <span class="st">"_setup.R"</span> <span class="cf">else</span> <span class="st">"scripts/_setup.R"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+<section id="data" class="level1">
+<h1>Data</h1>
+<div class="cell">
+<details open="" class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>paired <span class="ot">&lt;-</span> <span class="fu">load_paired</span>()          <span class="co"># built at the end of 02</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-stderr">
+<pre><code>[load_paired] data/processed/paired_L4.RData (built 2026-12-07 08:27)</code></pre>
+</div>
+<details open="" class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>units  <span class="ot">&lt;-</span> <span class="fu">unit_table</span>(paired)</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>BY     <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"cur_L4"</span>, <span class="st">"ko_id"</span>)   <span class="co"># taxon-specific function</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="fu">count</span>(units, habitat3, field)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div data-pagedtable="false">
+  <script data-pagedtable-source="" type="application/json">
+{"columns":[{"label":["habitat3"],"name":[1],"type":["fct"],"align":["left"]},{"label":["field"],"name":[2],"type":["chr"],"align":["left"]},{"label":["n"],"name":[3],"type":["int"],"align":["right"]}],"data":[{"1":"Vent","2":"Gorda Ridge","3":"4"},{"1":"Vent","2":"Piccard","3":"2"},{"1":"Vent","2":"Von Damm","3":"7"},{"1":"Plume","2":"Gorda Ridge","3":"1"},{"1":"Plume","2":"Piccard","3":"1"},{"1":"Plume","2":"Von Damm","3":"1"},{"1":"Background","2":"Gorda Ridge","3":"1"},{"1":"Background","2":"Piccard","3":"1"},{"1":"Background","2":"Von Damm","3":"1"}],"options":{"columns":{"min":{},"max":[10]},"rows":{"min":[10],"max":[10]},"pages":{}}}
+  </script>
+</div>
+</div>
+</div>
+</section>
+<section id="detection-and-habitat-classes" class="level1">
+<h1>Detection and habitat classes</h1>
+<div class="cell">
+<details open="" class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>ue <span class="ot">&lt;-</span> <span class="fu">unit_expression</span>(paired, BY)</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>pair_class <span class="ot">&lt;-</span> <span class="fu">habitat_presence</span>(ue, units, BY) <span class="sc">|&gt;</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(<span class="fu">distinct</span>(paired, cur_L4, cur_group, cur_phylum, resolved_L4), <span class="at">by =</span> <span class="st">"cur_L4"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">taxon =</span> <span class="fu">taxon_label_unique</span>(cur_L4))</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="fu">count</span>(pair_class, class)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div data-pagedtable="false">
+  <script data-pagedtable-source="" type="application/json">
+{"columns":[{"label":["class"],"name":[1],"type":["fct"],"align":["left"]},{"label":["n"],"name":[2],"type":["int"],"align":["right"]}],"data":[{"1":"vent_only","2":"5176"},{"1":"plume_only","2":"5634"},{"1":"shared","2":"9146"},{"1":"background_only","2":"11159"},{"1":"not_detected","2":"14353"}],"options":{"columns":{"min":{},"max":[10]},"rows":{"min":[10],"max":[10]},"pages":{}}}
+  </script>
+</div>
+</div>
+</div>
+<section id="evidence-of-prokaryote-origin" class="level2">
+<h2 class="anchored" data-anchor-id="evidence-of-prokaryote-origin">Evidence of prokaryote origin</h2>
+<p>Some transcripts assigned to protist lineages have a prokaryotic best hit (eggNOG seed ortholog). They are kept and labelled, not removed: they could be horizontal gene transfer, consortia or symbionts, or contamination (decision 2026-11-29). A transcript is <strong>prokaryote-seeded</strong> when its seed-ortholog taxon is one of the prokaryote taxids below or its gene id has the MAG form <code>ABCD12345678_gene123</code>. A taxon-specific function carries <strong>evidence of prokaryote origin</strong> when &gt;= 50% of its scaledTPM is prokaryote-seeded.</p>
+<div class="cell">
+<details open="" class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>PROK_TAXIDS <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"572480"</span>, <span class="st">"944547"</span>, <span class="st">"367737"</span>, <span class="st">"944546"</span>, <span class="st">"267747"</span>, <span class="st">"929558"</span>, <span class="st">"1165841"</span>,</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>                 <span class="st">"525898"</span>, <span class="st">"387093"</span>, <span class="st">"563040"</span>, <span class="st">"749222"</span>, <span class="st">"598659"</span>, <span class="st">"709032"</span>, <span class="st">"326298"</span>)</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>APF_TAXIDS  <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"6412"</span>, <span class="st">"6500"</span>, <span class="st">"6211"</span>, <span class="st">"126957"</span>, <span class="st">"7719"</span>, <span class="st">"45351"</span>, <span class="st">"4006"</span>, <span class="st">"3983"</span>, <span class="st">"109760"</span>)</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>origin <span class="ot">&lt;-</span> paired <span class="sc">|&gt;</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">taxid =</span> <span class="fu">str_extract</span>(seed_ortholog, <span class="st">"^[0-9]+"</span>),</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>         <span class="at">gene  =</span> <span class="fu">str_remove</span>(seed_ortholog, <span class="st">"^[0-9]+</span><span class="sc">\\</span><span class="st">."</span>),</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>         <span class="at">seed  =</span> <span class="fu">case_when</span>(taxid <span class="sc">%in%</span> PROK_TAXIDS                          <span class="sc">~</span> <span class="st">"prok"</span>,</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>                           <span class="fu">str_detect</span>(gene, <span class="st">"^[A-Z]{4}[0-9]{8}_gene[0-9]+$"</span>) <span class="sc">~</span> <span class="st">"prok"</span>,</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>                           taxid <span class="sc">%in%</span> APF_TAXIDS                           <span class="sc">~</span> <span class="st">"apf"</span>,</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>                           <span class="cn">TRUE</span>                                            <span class="sc">~</span> <span class="st">"euk"</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">tpm =</span> <span class="fu">sum</span>(scaledTPM), <span class="at">.by =</span> <span class="fu">all_of</span>(<span class="fu">c</span>(BY, <span class="st">"seed"</span>))) <span class="sc">|&gt;</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">frac =</span> tpm <span class="sc">/</span> <span class="fu">sum</span>(tpm), <span class="at">.by =</span> <span class="fu">all_of</span>(BY)) <span class="sc">|&gt;</span></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(<span class="sc">-</span>tpm) <span class="sc">|&gt;</span></span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_wider</span>(<span class="at">names_from =</span> seed, <span class="at">values_from =</span> frac, <span class="at">values_fill =</span> <span class="dv">0</span>, <span class="at">names_prefix =</span> <span class="st">"frac_"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">origin =</span> <span class="fu">case_when</span>(frac_prok <span class="sc">&gt;=</span> <span class="fl">0.5</span> <span class="sc">~</span> <span class="st">"prokaryote-origin evidence"</span>,</span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>                            frac_apf  <span class="sc">&gt;=</span> <span class="fl">0.5</span> <span class="sc">~</span> <span class="st">"animal/plant/fungal-seeded"</span>,</span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a>                            <span class="cn">TRUE</span>             <span class="sc">~</span> <span class="st">"eukaryote-seeded"</span>))</span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a>pair_class <span class="ot">&lt;-</span> <span class="fu">left_join</span>(pair_class, <span class="fu">select</span>(origin, <span class="fu">all_of</span>(BY), origin), <span class="at">by =</span> BY)</span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a><span class="fu">count</span>(pair_class, class, origin)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div data-pagedtable="false">
+  <script data-pagedtable-source="" type="application/json">
+{"columns":[{"label":["class"],"name":[1],"type":["fct"],"align":["left"]},{"label":["origin"],"name":[2],"type":["chr"],"align":["left"]},{"label":["n"],"name":[3],"type":["int"],"align":["right"]}],"data":[{"1":"vent_only","2":"animal/plant/fungal-seeded","3":"208"},{"1":"vent_only","2":"eukaryote-seeded","3":"4300"},{"1":"vent_only","2":"prokaryote-origin evidence","3":"668"},{"1":"plume_only","2":"animal/plant/fungal-seeded","3":"206"},{"1":"plume_only","2":"eukaryote-seeded","3":"5267"},{"1":"plume_only","2":"prokaryote-origin evidence","3":"161"},{"1":"shared","2":"animal/plant/fungal-seeded","3":"227"},{"1":"shared","2":"eukaryote-seeded","3":"8728"},{"1":"shared","2":"prokaryote-origin evidence","3":"191"},{"1":"background_only","2":"animal/plant/fungal-seeded","3":"352"},{"1":"background_only","2":"eukaryote-seeded","3":"10524"},{"1":"background_only","2":"prokaryote-origin evidence","3":"283"},{"1":"not_detected","2":"animal/plant/fungal-seeded","3":"696"},{"1":"not_detected","2":"eukaryote-seeded","3":"13168"},{"1":"not_detected","2":"prokaryote-origin evidence","3":"489"}],"options":{"columns":{"min":{},"max":[10]},"rows":{"min":[10],"max":[10]},"pages":{}}}
+  </script>
+</div>
+</div>
+</div>
+</section>
+</section>
+<section id="depth-thinned-null" class="level1">
+<h1>Depth-thinned null</h1>
+<p>Under the “appeared” rule a deeper unit detects more functions just by depth, and background units are among the deepest. The null thins every unit to the depth of the shallowest one (<code>params$null_draws</code> draws) and permutes which unit in each field is vent, plume or background (the number of each is kept). With three labels there are too many labelings to enumerate, so 2,000 are sampled.</p>
+<p>The shallowest unit sets the common depth for all of them. <strong>Main result: <code>drop_shallowest</code></strong> (Sarah, 2026-12-07): the shallowest unit (White Castle, about 14,500 scaledTPM) is left out so the others are thinned to about 48,000. <code>all_units</code> keeps it and is reported as a sensitivity check.</p>
+<div class="cell">
+<details open="" class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>unit_depth <span class="ot">&lt;-</span> ue <span class="sc">|&gt;</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">total =</span> <span class="fu">sum</span>(<span class="fu">floor</span>(tpm)), <span class="at">.by =</span> <span class="fu">c</span>(unit, habitat3, field)) <span class="sc">|&gt;</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(total)</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>unit_depth</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div data-pagedtable="false">
+  <script data-pagedtable-source="" type="application/json">
+{"columns":[{"label":["unit"],"name":[1],"type":["chr"],"align":["left"]},{"label":["habitat3"],"name":[2],"type":["fct"],"align":["left"]},{"label":["field"],"name":[3],"type":["chr"],"align":["left"]},{"label":["total"],"name":[4],"type":["dbl"],"align":["right"]}],"data":[{"1":"Von Damm_Vent_WhiteCastle","2":"Vent","3":"Von Damm","4":"14497"},{"1":"Von Damm_Vent_Bartizan","2":"Vent","3":"Von Damm","4":"47996"},{"1":"Von Damm_Vent_OldManTree","2":"Vent","3":"Von Damm","4":"68235"},{"1":"Von Damm_Vent_Ravelin2","2":"Vent","3":"Von Damm","4":"76839"},{"1":"Piccard_Vent_Shrimpocalypse","2":"Vent","3":"Piccard","4":"97612"},{"1":"Piccard_Non-vent_Background","2":"Background","3":"Piccard","4":"113097"},{"1":"Von Damm_Vent_ArrowLoop","2":"Vent","3":"Von Damm","4":"125769"},{"1":"Piccard_Vent_Lotsoshrimp","2":"Vent","3":"Piccard","4":"173557"},{"1":"Von Damm_Vent_ShrimpHole","2":"Vent","3":"Von Damm","4":"218386"},{"1":"Gorda Ridge_Non-vent_Plume","2":"Plume","3":"Gorda Ridge","4":"241805"},{"1":"Gorda Ridge_Vent_Candelabra","2":"Vent","3":"Gorda Ridge","4":"257492"},{"1":"Von Damm_Vent_X18","2":"Vent","3":"Von Damm","4":"326933"},{"1":"Gorda Ridge_Vent_VentiLatte","2":"Vent","3":"Gorda Ridge","4":"386404"},{"1":"Gorda Ridge_Vent_SirVentsAlot","2":"Vent","3":"Gorda Ridge","4":"554501"},{"1":"Gorda Ridge_Vent_MtEdwards","2":"Vent","3":"Gorda Ridge","4":"588698"},{"1":"Gorda Ridge_Non-vent_BSW","2":"Background","3":"Gorda Ridge","4":"972965"},{"1":"Von Damm_Non-vent_Plume","2":"Plume","3":"Von Damm","4":"1017288"},{"1":"Piccard_Non-vent_Plume","2":"Plume","3":"Piccard","4":"1215863"},{"1":"Von Damm_Non-vent_Background","2":"Background","3":"Von Damm","4":"2705548"}],"options":{"columns":{"min":{},"max":[10]},"rows":{"min":[10],"max":[10]},"pages":{}}}
+  </script>
+</div>
+</div>
+<details open="" class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>NULL_DROP <span class="ot">&lt;-</span> unit_depth<span class="sc">$</span>unit[<span class="dv">1</span>]   <span class="co"># shallowest unit</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>NULL_DROP</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] "Von Damm_Vent_WhiteCastle"</code></pre>
+</div>
+</div>
+<div class="cell">
+<details open="" class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>nulls <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">drop_shallowest =</span> <span class="fu">presence_null</span>(ue, units, BY, <span class="at">drop_units =</span> NULL_DROP),   <span class="co"># main</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>              <span class="at">all_units =</span> <span class="fu">presence_null</span>(ue, units, BY))                                   <span class="co"># sensitivity</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>null_counts <span class="ot">&lt;-</span> <span class="fu">imap</span>(nulls, \(x, nm) <span class="fu">mutate</span>(x<span class="sc">$</span>summary, <span class="at">run =</span> nm, <span class="at">depth =</span> x<span class="sc">$</span>depth,</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>                                           <span class="at">n_labelings =</span> x<span class="sc">$</span>n_labelings, <span class="at">.before =</span> <span class="dv">1</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">list_rbind</span>()</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>null_counts <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="fu">across</span>(<span class="fu">where</span>(is.double), \(x) <span class="fu">signif</span>(x, <span class="dv">3</span>)))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div data-pagedtable="false">
+  <script data-pagedtable-source="" type="application/json">
+{"columns":[{"label":["run"],"name":[1],"type":["chr"],"align":["left"]},{"label":["depth"],"name":[2],"type":["dbl"],"align":["right"]},{"label":["n_labelings"],"name":[3],"type":["int"],"align":["right"]},{"label":["class"],"name":[4],"type":["fct"],"align":["left"]},{"label":["observed"],"name":[5],"type":["dbl"],"align":["right"]},{"label":["null_median"],"name":[6],"type":["dbl"],"align":["right"]},{"label":["null_q05"],"name":[7],"type":["dbl"],"align":["right"]},{"label":["null_q95"],"name":[8],"type":["dbl"],"align":["right"]},{"label":["p_greater"],"name":[9],"type":["dbl"],"align":["right"]},{"label":["p_less"],"name":[10],"type":["dbl"],"align":["right"]}],"data":[{"1":"drop_shallowest","2":"48000","3":"2000","4":"vent_only","5":"5180","6":"16500","7":"9990","8":"23100","9":"1.0000","10":"0.0005"},{"1":"drop_shallowest","2":"48000","3":"2000","4":"plume_only","5":"5720","6":"2530","7":"277","8":"7150","9":"0.1300","10":"0.8740"},{"1":"drop_shallowest","2":"48000","3":"2000","4":"shared","5":"7820","6":"4930","7":"1280","8":"7590","9":"0.0280","10":"0.9790"},{"1":"drop_shallowest","2":"48000","3":"2000","4":"background_only","5":"8770","6":"2540","7":"277","8":"7030","9":"0.0120","10":"0.9950"},{"1":"drop_shallowest","2":"48000","3":"2000","4":"not_detected","5":"8220","6":"8220","7":"8220","8":"8220","9":"1.0000","10":"1.0000"},{"1":"all_units","2":"14500","3":"2000","4":"vent_only","5":"4780","6":"12300","7":"8250","8":"16200","9":"1.0000","10":"0.0005"},{"1":"all_units","2":"14500","3":"2000","4":"plume_only","5":"4780","6":"1850","7":"304","8":"4590","9":"0.0315","10":"0.9750"},{"1":"all_units","2":"14500","3":"2000","4":"shared","5":"4760","6":"3290","7":"934","8":"4600","9":"0.0050","10":"1.0000"},{"1":"all_units","2":"14500","3":"2000","4":"background_only","5":"5260","6":"1810","7":"268","8":"4590","9":"0.0100","10":"0.9950"},{"1":"all_units","2":"14500","3":"2000","4":"not_detected","5":"16200","6":"16200","7":"16200","8":"16200","9":"1.0000","10":"1.0000"}],"options":{"columns":{"min":{},"max":[10]},"rows":{"min":[10],"max":[10]},"pages":{}}}
+  </script>
+</div>
+</div>
+</div>
+<p>Read: <code>observed</code> is the mean count over thinning draws with the true labels. <code>p_greater</code> is the share of labelings with a count at least as large. A vent-only count inside the null range means the vent-only signal is no larger than relabelling the same units would give.</p>
+<div class="cell">
+<details open="" class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="fu">imap</span>(nulls, \(x, nm) <span class="fu">mutate</span>(x<span class="sc">$</span>null, <span class="at">run =</span> nm)) <span class="sc">|&gt;</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">list_rbind</span>() <span class="sc">|&gt;</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(class <span class="sc">!=</span> <span class="st">"not_detected"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">class =</span> <span class="fu">factor</span>(class, <span class="at">levels =</span> <span class="fu">levels</span>(pair_class<span class="sc">$</span>class))) <span class="sc">|&gt;</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>(<span class="fu">aes</span>(<span class="at">x =</span> count)) <span class="sc">+</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_histogram</span>(<span class="at">bins =</span> <span class="dv">30</span>, <span class="at">fill =</span> <span class="st">"grey75"</span>) <span class="sc">+</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_vline</span>(<span class="at">data =</span> <span class="fu">filter</span>(null_counts, class <span class="sc">!=</span> <span class="st">"not_detected"</span>),</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>             <span class="fu">aes</span>(<span class="at">xintercept =</span> observed), <span class="at">colour =</span> <span class="st">"#b74a70"</span>, <span class="at">linewidth =</span> <span class="fl">0.8</span>) <span class="sc">+</span></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">facet_grid</span>(run <span class="sc">~</span> class, <span class="at">scales =</span> <span class="st">"free_x"</span>) <span class="sc">+</span></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_classic</span>() <span class="sc">+</span></span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">"taxon-specific functions"</span>, <span class="at">y =</span> <span class="st">"labelings"</span>,</span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>       <span class="at">title =</span> <span class="st">"Class counts: observed (line) vs within-field relabelling (bars)"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="05_pairs_files/figure-html/null-figure-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="check-against-the-alt-scripts" class="level1">
+<h1>Check against the ALT scripts</h1>
+<p>With plume counted as non-vent (the ALT rule), the classes should reproduce the ALT_05b counts (Nov 28: 5,176 vent-only, 4,340 shared, 21,599 non-vent-only).</p>
+<div class="cell">
+<details open="" class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>alt <span class="ot">&lt;-</span> <span class="fu">complete_units</span>(ue, units, BY) <span class="sc">|&gt;</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">n_vent =</span> <span class="fu">sum</span>(detected <span class="sc">&amp;</span> habitat3 <span class="sc">==</span> <span class="st">"Vent"</span>),</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>            <span class="at">n_nonvent =</span> <span class="fu">sum</span>(detected <span class="sc">&amp;</span> habitat3 <span class="sc">!=</span> <span class="st">"Vent"</span>),</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>            <span class="at">n_bg =</span> <span class="fu">sum</span>(detected <span class="sc">&amp;</span> habitat3 <span class="sc">==</span> <span class="st">"Background"</span>), <span class="at">.by =</span> <span class="fu">all_of</span>(BY)) <span class="sc">|&gt;</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">alt_class =</span> <span class="fu">case_when</span>(n_vent <span class="sc">&gt;=</span> <span class="dv">1</span> <span class="sc">&amp;</span> n_bg <span class="sc">==</span> <span class="dv">0</span> <span class="sc">~</span> <span class="st">"vent_only"</span>,</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>                               n_vent <span class="sc">&gt;=</span> <span class="dv">1</span> <span class="sc">&amp;</span> n_nonvent <span class="sc">&gt;=</span> <span class="dv">1</span> <span class="sc">~</span> <span class="st">"shared"</span>,</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>                               n_nonvent <span class="sc">&gt;=</span> <span class="dv">1</span> <span class="sc">~</span> <span class="st">"nonvent_only"</span>,</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>                               <span class="cn">TRUE</span> <span class="sc">~</span> <span class="st">"below_filter"</span>))</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a><span class="fu">count</span>(alt, alt_class)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div data-pagedtable="false">
+  <script data-pagedtable-source="" type="application/json">
+{"columns":[{"label":["alt_class"],"name":[1],"type":["chr"],"align":["left"]},{"label":["n"],"name":[2],"type":["int"],"align":["right"]}],"data":[{"1":"below_filter","2":"14353"},{"1":"nonvent_only","2":"21599"},{"1":"shared","2":"4340"},{"1":"vent_only","2":"5176"}],"options":{"columns":{"min":{},"max":[10]},"rows":{"min":[10],"max":[10]},"pages":{}}}
+  </script>
+</div>
+</div>
+<details open="" class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="co"># the new vent_only class is the ALT vent-only class</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">sum</span>(alt<span class="sc">$</span>alt_class <span class="sc">==</span> <span class="st">"vent_only"</span>) <span class="sc">==</span> <span class="fu">sum</span>(pair_class<span class="sc">$</span>class <span class="sc">==</span> <span class="st">"vent_only"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+</section>
+<section id="save" class="level1">
+<h1>Save</h1>
+<div class="cell">
+<details open="" class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dir.create</span>(<span class="st">"output-tables"</span>, <span class="at">showWarnings =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>ue <span class="sc">|&gt;</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(unit, habitat3, field, <span class="fu">all_of</span>(BY), tpm, share, detected) <span class="sc">|&gt;</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">write_csv</span>(<span class="st">"output-tables/05_pair_unit.csv.gz"</span>)</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(pair_class, <span class="st">"output-tables/05_pair_class.csv"</span>)</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(null_counts, <span class="st">"output-tables/05_null_counts.csv"</span>)</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a><span class="fu">imap</span>(nulls, \(x, nm) <span class="fu">mutate</span>(x<span class="sc">$</span>features, <span class="at">run =</span> nm)) <span class="sc">|&gt;</span> <span class="fu">list_rbind</span>() <span class="sc">|&gt;</span></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">write_csv</span>(<span class="st">"output-tables/05_null_features.csv"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+</section>
+<section id="qc" class="level1">
+<h1>QC</h1>
+<div class="cell">
+<details open="" class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">n_distinct</span>(units<span class="sc">$</span>unit) <span class="sc">==</span> <span class="dv">19</span>,</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">identical</span>(<span class="fu">sort</span>(<span class="fu">unique</span>(<span class="fu">as.character</span>(units<span class="sc">$</span>habitat3))), <span class="fu">c</span>(<span class="st">"Background"</span>, <span class="st">"Plume"</span>, <span class="st">"Vent"</span>)),</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>  <span class="sc">!</span><span class="fu">anyDuplicated</span>(<span class="fu">select</span>(pair_class, <span class="fu">all_of</span>(BY))),</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">all</span>(pair_class<span class="sc">$</span>n_vent <span class="sc">&lt;=</span> <span class="fu">sum</span>(units<span class="sc">$</span>habitat3 <span class="sc">==</span> <span class="st">"Vent"</span>)),</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">all</span>(pair_class<span class="sc">$</span>n_background <span class="sc">&lt;=</span> <span class="fu">sum</span>(units<span class="sc">$</span>habitat3 <span class="sc">==</span> <span class="st">"Background"</span>)),</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>  <span class="sc">!</span><span class="fu">anyNA</span>(pair_class<span class="sc">$</span>origin),</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">all</span>(<span class="fu">abs</span>(<span class="fu">map_dbl</span>(nulls, \(x) <span class="fu">sum</span>(x<span class="sc">$</span>summary<span class="sc">$</span>observed)) <span class="sc">-</span></span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>          <span class="fu">map_dbl</span>(nulls, \(x) <span class="fu">nrow</span>(x<span class="sc">$</span>features))) <span class="sc">&lt;</span> <span class="fl">1e-6</span>)</span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+
+
+<!-- -->
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+    const viewSource = window.document.getElementById('quarto-view-source') ||
+                       window.document.getElementById('quarto-code-tools-source');
+    if (viewSource) {
+      const sourceUrl = viewSource.getAttribute("data-quarto-source-url");
+      viewSource.addEventListener("click", function(e) {
+        if (sourceUrl) {
+          // rstudio viewer pane
+          if (/\bcapabilities=\b/.test(window.location)) {
+            window.open(sourceUrl);
+          } else {
+            window.location.href = sourceUrl;
+          }
+        } else {
+          const modal = new bootstrap.Modal(document.getElementById('quarto-embedded-source-code-modal'));
+          modal.show();
+        }
+        return false;
+      });
+    }
+    function toggleCodeHandler(show) {
+      return function(e) {
+        const detailsSrc = window.document.querySelectorAll(".cell > details > .sourceCode");
+        for (let i=0; i<detailsSrc.length; i++) {
+          const details = detailsSrc[i].parentElement;
+          if (show) {
+            details.open = true;
+          } else {
+            details.removeAttribute("open");
+          }
+        }
+        const cellCodeDivs = window.document.querySelectorAll(".cell > .sourceCode");
+        const fromCls = show ? "hidden" : "unhidden";
+        const toCls = show ? "unhidden" : "hidden";
+        for (let i=0; i<cellCodeDivs.length; i++) {
+          const codeDiv = cellCodeDivs[i];
+          if (codeDiv.classList.contains(fromCls)) {
+            codeDiv.classList.remove(fromCls);
+            codeDiv.classList.add(toCls);
+          } 
+        }
+        return false;
+      }
+    }
+    const hideAllCode = window.document.getElementById("quarto-hide-all-code");
+    if (hideAllCode) {
+      hideAllCode.addEventListener("click", toggleCodeHandler(false));
+    }
+    const showAllCode = window.document.getElementById("quarto-show-all-code");
+    if (showAllCode) {
+      showAllCode.addEventListener("click", toggleCodeHandler(true));
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="../scripts/04_taxonomy_vs_function.html" class="pagination-link" aria-label="04 — Taxonomy vs. function across habitats and the vent environment">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">04 — Taxonomy vs.&nbsp;function across habitats and the vent environment</span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../scripts/06_vent_signature.html" class="pagination-link" aria-label="06 - Vent signature of taxon-specific functions">
+        <span class="nav-page-text">06 - Vent signature of taxon-specific functions</span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav><div class="modal fade" id="quarto-embedded-source-code-modal" tabindex="-1" aria-labelledby="quarto-embedded-source-code-modal-label" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="quarto-embedded-source-code-modal-label">Source Code</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="">
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "05 - Taxon-specific functions: detection, habitat classes and the depth-thinned null"</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="an">date:</span><span class="co"> last-modified</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>This script builds the one table the rest of the presence/absence chain reads (06 vent signature, 07 trophic panel). A **taxon-specific function** is one lineage (curated rank 4, `cur_L4`) x one KO. Its expression in a sample unit is the sum of its **transcripts**, averaged over replicate libraries.</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>Rules (all from <span class="in">`config/params.yml`</span>):</span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Detected** in a unit: &gt;= <span class="in">`detect_min_tpm`</span> (1) scaledTPM and &gt;= <span class="in">`detect_min_per_million`</span> (10) per million of the unit's retained expression.</span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Habitats**: Vent, Plume, Background (<span class="in">`habitat3`</span>). Vent-influenced = Vent + Plume.</span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Class** ("appeared" rule, <span class="in">`min_units`</span> = 1): <span class="in">`vent_only`</span> (at &gt;= 1 vent unit, never in background; plume allowed), <span class="in">`plume_only`</span> (plume only, never at a vent or in background), <span class="in">`shared`</span> (vent or plume, and background), <span class="in">`background_only`</span>, <span class="in">`not_detected`</span>. Plume-only functions got their own class on 2026-12-07 (Sarah): they were 52% of the old vent-influenced class.</span>
+<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Depth-thinned null**: are the class counts different from what the same units give when habitat labels are shuffled within field, after thinning every unit to a common depth?</span>
+<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a>Outputs (<span class="in">`output-tables/`</span>): <span class="in">`05_pair_unit.csv.gz`</span> (unit x function expression), <span class="in">`05_pair_class.csv`</span> (one row per function), <span class="in">`05_null_counts.csv`</span> and <span class="in">`05_null_features.csv`</span> (null summary and per-function robustness).</span>
+<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-17"><a href="#cb16-17" aria-hidden="true" tabindex="-1"></a><span class="in">```{r setup}</span></span>
+<span id="cb16-18"><a href="#cb16-18" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
+<span id="cb16-19"><a href="#cb16-19" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
+<span id="cb16-20"><a href="#cb16-20" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="cf">if</span> (<span class="fu">file.exists</span>(<span class="st">"_setup.R"</span>)) <span class="st">"_setup.R"</span> <span class="cf">else</span> <span class="st">"scripts/_setup.R"</span>)</span>
+<span id="cb16-21"><a href="#cb16-21" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb16-22"><a href="#cb16-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-23"><a href="#cb16-23" aria-hidden="true" tabindex="-1"></a><span class="fu"># Data</span></span>
+<span id="cb16-24"><a href="#cb16-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-25"><a href="#cb16-25" aria-hidden="true" tabindex="-1"></a><span class="in">```{r data}</span></span>
+<span id="cb16-26"><a href="#cb16-26" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: true</span></span>
+<span id="cb16-27"><a href="#cb16-27" aria-hidden="true" tabindex="-1"></a>paired <span class="ot">&lt;-</span> <span class="fu">load_paired</span>()          <span class="co"># built at the end of 02</span></span>
+<span id="cb16-28"><a href="#cb16-28" aria-hidden="true" tabindex="-1"></a>units  <span class="ot">&lt;-</span> <span class="fu">unit_table</span>(paired)</span>
+<span id="cb16-29"><a href="#cb16-29" aria-hidden="true" tabindex="-1"></a>BY     <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"cur_L4"</span>, <span class="st">"ko_id"</span>)   <span class="co"># taxon-specific function</span></span>
+<span id="cb16-30"><a href="#cb16-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-31"><a href="#cb16-31" aria-hidden="true" tabindex="-1"></a><span class="fu">count</span>(units, habitat3, field)</span>
+<span id="cb16-32"><a href="#cb16-32" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb16-33"><a href="#cb16-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-34"><a href="#cb16-34" aria-hidden="true" tabindex="-1"></a><span class="fu"># Detection and habitat classes</span></span>
+<span id="cb16-35"><a href="#cb16-35" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-36"><a href="#cb16-36" aria-hidden="true" tabindex="-1"></a><span class="in">```{r classes}</span></span>
+<span id="cb16-37"><a href="#cb16-37" aria-hidden="true" tabindex="-1"></a>ue <span class="ot">&lt;-</span> <span class="fu">unit_expression</span>(paired, BY)</span>
+<span id="cb16-38"><a href="#cb16-38" aria-hidden="true" tabindex="-1"></a>pair_class <span class="ot">&lt;-</span> <span class="fu">habitat_presence</span>(ue, units, BY) <span class="sc">|&gt;</span></span>
+<span id="cb16-39"><a href="#cb16-39" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(<span class="fu">distinct</span>(paired, cur_L4, cur_group, cur_phylum, resolved_L4), <span class="at">by =</span> <span class="st">"cur_L4"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb16-40"><a href="#cb16-40" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">taxon =</span> <span class="fu">taxon_label_unique</span>(cur_L4))</span>
+<span id="cb16-41"><a href="#cb16-41" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-42"><a href="#cb16-42" aria-hidden="true" tabindex="-1"></a><span class="fu">count</span>(pair_class, class)</span>
+<span id="cb16-43"><a href="#cb16-43" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb16-44"><a href="#cb16-44" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-45"><a href="#cb16-45" aria-hidden="true" tabindex="-1"></a><span class="fu">## Evidence of prokaryote origin</span></span>
+<span id="cb16-46"><a href="#cb16-46" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-47"><a href="#cb16-47" aria-hidden="true" tabindex="-1"></a>Some transcripts assigned to protist lineages have a prokaryotic best hit (eggNOG seed ortholog). They are kept and labelled, not removed: they could be horizontal gene transfer, consortia or symbionts, or contamination (decision 2026-11-29). A transcript is **prokaryote-seeded** when its seed-ortholog taxon is one of the prokaryote taxids below or its gene id has the MAG form `ABCD12345678_gene123`. A taxon-specific function carries **evidence of prokaryote origin** when &gt;= 50% of its scaledTPM is prokaryote-seeded.</span>
+<span id="cb16-48"><a href="#cb16-48" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-49"><a href="#cb16-49" aria-hidden="true" tabindex="-1"></a><span class="in">```{r prok-origin}</span></span>
+<span id="cb16-50"><a href="#cb16-50" aria-hidden="true" tabindex="-1"></a>PROK_TAXIDS <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"572480"</span>, <span class="st">"944547"</span>, <span class="st">"367737"</span>, <span class="st">"944546"</span>, <span class="st">"267747"</span>, <span class="st">"929558"</span>, <span class="st">"1165841"</span>,</span>
+<span id="cb16-51"><a href="#cb16-51" aria-hidden="true" tabindex="-1"></a>                 <span class="st">"525898"</span>, <span class="st">"387093"</span>, <span class="st">"563040"</span>, <span class="st">"749222"</span>, <span class="st">"598659"</span>, <span class="st">"709032"</span>, <span class="st">"326298"</span>)</span>
+<span id="cb16-52"><a href="#cb16-52" aria-hidden="true" tabindex="-1"></a>APF_TAXIDS  <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"6412"</span>, <span class="st">"6500"</span>, <span class="st">"6211"</span>, <span class="st">"126957"</span>, <span class="st">"7719"</span>, <span class="st">"45351"</span>, <span class="st">"4006"</span>, <span class="st">"3983"</span>, <span class="st">"109760"</span>)</span>
+<span id="cb16-53"><a href="#cb16-53" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-54"><a href="#cb16-54" aria-hidden="true" tabindex="-1"></a>origin <span class="ot">&lt;-</span> paired <span class="sc">|&gt;</span></span>
+<span id="cb16-55"><a href="#cb16-55" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">taxid =</span> <span class="fu">str_extract</span>(seed_ortholog, <span class="st">"^[0-9]+"</span>),</span>
+<span id="cb16-56"><a href="#cb16-56" aria-hidden="true" tabindex="-1"></a>         <span class="at">gene  =</span> <span class="fu">str_remove</span>(seed_ortholog, <span class="st">"^[0-9]+</span><span class="sc">\\</span><span class="st">."</span>),</span>
+<span id="cb16-57"><a href="#cb16-57" aria-hidden="true" tabindex="-1"></a>         <span class="at">seed  =</span> <span class="fu">case_when</span>(taxid <span class="sc">%in%</span> PROK_TAXIDS                          <span class="sc">~</span> <span class="st">"prok"</span>,</span>
+<span id="cb16-58"><a href="#cb16-58" aria-hidden="true" tabindex="-1"></a>                           <span class="fu">str_detect</span>(gene, <span class="st">"^[A-Z]{4}[0-9]{8}_gene[0-9]+$"</span>) <span class="sc">~</span> <span class="st">"prok"</span>,</span>
+<span id="cb16-59"><a href="#cb16-59" aria-hidden="true" tabindex="-1"></a>                           taxid <span class="sc">%in%</span> APF_TAXIDS                           <span class="sc">~</span> <span class="st">"apf"</span>,</span>
+<span id="cb16-60"><a href="#cb16-60" aria-hidden="true" tabindex="-1"></a>                           <span class="cn">TRUE</span>                                            <span class="sc">~</span> <span class="st">"euk"</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb16-61"><a href="#cb16-61" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">tpm =</span> <span class="fu">sum</span>(scaledTPM), <span class="at">.by =</span> <span class="fu">all_of</span>(<span class="fu">c</span>(BY, <span class="st">"seed"</span>))) <span class="sc">|&gt;</span></span>
+<span id="cb16-62"><a href="#cb16-62" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">frac =</span> tpm <span class="sc">/</span> <span class="fu">sum</span>(tpm), <span class="at">.by =</span> <span class="fu">all_of</span>(BY)) <span class="sc">|&gt;</span></span>
+<span id="cb16-63"><a href="#cb16-63" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(<span class="sc">-</span>tpm) <span class="sc">|&gt;</span></span>
+<span id="cb16-64"><a href="#cb16-64" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_wider</span>(<span class="at">names_from =</span> seed, <span class="at">values_from =</span> frac, <span class="at">values_fill =</span> <span class="dv">0</span>, <span class="at">names_prefix =</span> <span class="st">"frac_"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb16-65"><a href="#cb16-65" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">origin =</span> <span class="fu">case_when</span>(frac_prok <span class="sc">&gt;=</span> <span class="fl">0.5</span> <span class="sc">~</span> <span class="st">"prokaryote-origin evidence"</span>,</span>
+<span id="cb16-66"><a href="#cb16-66" aria-hidden="true" tabindex="-1"></a>                            frac_apf  <span class="sc">&gt;=</span> <span class="fl">0.5</span> <span class="sc">~</span> <span class="st">"animal/plant/fungal-seeded"</span>,</span>
+<span id="cb16-67"><a href="#cb16-67" aria-hidden="true" tabindex="-1"></a>                            <span class="cn">TRUE</span>             <span class="sc">~</span> <span class="st">"eukaryote-seeded"</span>))</span>
+<span id="cb16-68"><a href="#cb16-68" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-69"><a href="#cb16-69" aria-hidden="true" tabindex="-1"></a>pair_class <span class="ot">&lt;-</span> <span class="fu">left_join</span>(pair_class, <span class="fu">select</span>(origin, <span class="fu">all_of</span>(BY), origin), <span class="at">by =</span> BY)</span>
+<span id="cb16-70"><a href="#cb16-70" aria-hidden="true" tabindex="-1"></a><span class="fu">count</span>(pair_class, class, origin)</span>
+<span id="cb16-71"><a href="#cb16-71" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb16-72"><a href="#cb16-72" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-73"><a href="#cb16-73" aria-hidden="true" tabindex="-1"></a><span class="fu"># Depth-thinned null</span></span>
+<span id="cb16-74"><a href="#cb16-74" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-75"><a href="#cb16-75" aria-hidden="true" tabindex="-1"></a>Under the "appeared" rule a deeper unit detects more functions just by depth, and background units are among the deepest. The null thins every unit to the depth of the shallowest one (<span class="in">`params$null_draws`</span> draws) and permutes which unit in each field is vent, plume or background (the number of each is kept). With three labels there are too many labelings to enumerate, so 2,000 are sampled.</span>
+<span id="cb16-76"><a href="#cb16-76" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-77"><a href="#cb16-77" aria-hidden="true" tabindex="-1"></a>The shallowest unit sets the common depth for all of them. **Main result: `drop_shallowest`** (Sarah, 2026-12-07): the shallowest unit (White Castle, about 14,500 scaledTPM) is left out so the others are thinned to about 48,000. <span class="in">`all_units`</span> keeps it and is reported as a sensitivity check.</span>
+<span id="cb16-78"><a href="#cb16-78" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-79"><a href="#cb16-79" aria-hidden="true" tabindex="-1"></a><span class="in">```{r unit-depth}</span></span>
+<span id="cb16-80"><a href="#cb16-80" aria-hidden="true" tabindex="-1"></a>unit_depth <span class="ot">&lt;-</span> ue <span class="sc">|&gt;</span></span>
+<span id="cb16-81"><a href="#cb16-81" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">total =</span> <span class="fu">sum</span>(<span class="fu">floor</span>(tpm)), <span class="at">.by =</span> <span class="fu">c</span>(unit, habitat3, field)) <span class="sc">|&gt;</span></span>
+<span id="cb16-82"><a href="#cb16-82" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(total)</span>
+<span id="cb16-83"><a href="#cb16-83" aria-hidden="true" tabindex="-1"></a>unit_depth</span>
+<span id="cb16-84"><a href="#cb16-84" aria-hidden="true" tabindex="-1"></a>NULL_DROP <span class="ot">&lt;-</span> unit_depth<span class="sc">$</span>unit[<span class="dv">1</span>]   <span class="co"># shallowest unit</span></span>
+<span id="cb16-85"><a href="#cb16-85" aria-hidden="true" tabindex="-1"></a>NULL_DROP</span>
+<span id="cb16-86"><a href="#cb16-86" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb16-87"><a href="#cb16-87" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-88"><a href="#cb16-88" aria-hidden="true" tabindex="-1"></a><span class="in">```{r null}</span></span>
+<span id="cb16-89"><a href="#cb16-89" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: true</span></span>
+<span id="cb16-90"><a href="#cb16-90" aria-hidden="true" tabindex="-1"></a>nulls <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">drop_shallowest =</span> <span class="fu">presence_null</span>(ue, units, BY, <span class="at">drop_units =</span> NULL_DROP),   <span class="co"># main</span></span>
+<span id="cb16-91"><a href="#cb16-91" aria-hidden="true" tabindex="-1"></a>              <span class="at">all_units =</span> <span class="fu">presence_null</span>(ue, units, BY))                                   <span class="co"># sensitivity</span></span>
+<span id="cb16-92"><a href="#cb16-92" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-93"><a href="#cb16-93" aria-hidden="true" tabindex="-1"></a>null_counts <span class="ot">&lt;-</span> <span class="fu">imap</span>(nulls, \(x, nm) <span class="fu">mutate</span>(x<span class="sc">$</span>summary, <span class="at">run =</span> nm, <span class="at">depth =</span> x<span class="sc">$</span>depth,</span>
+<span id="cb16-94"><a href="#cb16-94" aria-hidden="true" tabindex="-1"></a>                                           <span class="at">n_labelings =</span> x<span class="sc">$</span>n_labelings, <span class="at">.before =</span> <span class="dv">1</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb16-95"><a href="#cb16-95" aria-hidden="true" tabindex="-1"></a>  <span class="fu">list_rbind</span>()</span>
+<span id="cb16-96"><a href="#cb16-96" aria-hidden="true" tabindex="-1"></a>null_counts <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="fu">across</span>(<span class="fu">where</span>(is.double), \(x) <span class="fu">signif</span>(x, <span class="dv">3</span>)))</span>
+<span id="cb16-97"><a href="#cb16-97" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb16-98"><a href="#cb16-98" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-99"><a href="#cb16-99" aria-hidden="true" tabindex="-1"></a>Read: <span class="in">`observed`</span> is the mean count over thinning draws with the true labels. <span class="in">`p_greater`</span> is the share of labelings with a count at least as large. A vent-only count inside the null range means the vent-only signal is no larger than relabelling the same units would give.</span>
+<span id="cb16-100"><a href="#cb16-100" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-101"><a href="#cb16-101" aria-hidden="true" tabindex="-1"></a><span class="in">```{r null-figure}</span></span>
+<span id="cb16-102"><a href="#cb16-102" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-width: 7</span></span>
+<span id="cb16-103"><a href="#cb16-103" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 3.5</span></span>
+<span id="cb16-104"><a href="#cb16-104" aria-hidden="true" tabindex="-1"></a><span class="fu">imap</span>(nulls, \(x, nm) <span class="fu">mutate</span>(x<span class="sc">$</span>null, <span class="at">run =</span> nm)) <span class="sc">|&gt;</span></span>
+<span id="cb16-105"><a href="#cb16-105" aria-hidden="true" tabindex="-1"></a>  <span class="fu">list_rbind</span>() <span class="sc">|&gt;</span></span>
+<span id="cb16-106"><a href="#cb16-106" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(class <span class="sc">!=</span> <span class="st">"not_detected"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb16-107"><a href="#cb16-107" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">class =</span> <span class="fu">factor</span>(class, <span class="at">levels =</span> <span class="fu">levels</span>(pair_class<span class="sc">$</span>class))) <span class="sc">|&gt;</span></span>
+<span id="cb16-108"><a href="#cb16-108" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>(<span class="fu">aes</span>(<span class="at">x =</span> count)) <span class="sc">+</span></span>
+<span id="cb16-109"><a href="#cb16-109" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_histogram</span>(<span class="at">bins =</span> <span class="dv">30</span>, <span class="at">fill =</span> <span class="st">"grey75"</span>) <span class="sc">+</span></span>
+<span id="cb16-110"><a href="#cb16-110" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_vline</span>(<span class="at">data =</span> <span class="fu">filter</span>(null_counts, class <span class="sc">!=</span> <span class="st">"not_detected"</span>),</span>
+<span id="cb16-111"><a href="#cb16-111" aria-hidden="true" tabindex="-1"></a>             <span class="fu">aes</span>(<span class="at">xintercept =</span> observed), <span class="at">colour =</span> <span class="st">"#b74a70"</span>, <span class="at">linewidth =</span> <span class="fl">0.8</span>) <span class="sc">+</span></span>
+<span id="cb16-112"><a href="#cb16-112" aria-hidden="true" tabindex="-1"></a>  <span class="fu">facet_grid</span>(run <span class="sc">~</span> class, <span class="at">scales =</span> <span class="st">"free_x"</span>) <span class="sc">+</span></span>
+<span id="cb16-113"><a href="#cb16-113" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_classic</span>() <span class="sc">+</span></span>
+<span id="cb16-114"><a href="#cb16-114" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">"taxon-specific functions"</span>, <span class="at">y =</span> <span class="st">"labelings"</span>,</span>
+<span id="cb16-115"><a href="#cb16-115" aria-hidden="true" tabindex="-1"></a>       <span class="at">title =</span> <span class="st">"Class counts: observed (line) vs within-field relabelling (bars)"</span>)</span>
+<span id="cb16-116"><a href="#cb16-116" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb16-117"><a href="#cb16-117" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-118"><a href="#cb16-118" aria-hidden="true" tabindex="-1"></a><span class="fu"># Check against the ALT scripts</span></span>
+<span id="cb16-119"><a href="#cb16-119" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-120"><a href="#cb16-120" aria-hidden="true" tabindex="-1"></a>With plume counted as non-vent (the ALT rule), the classes should reproduce the ALT_05b counts (Nov 28: 5,176 vent-only, 4,340 shared, 21,599 non-vent-only).</span>
+<span id="cb16-121"><a href="#cb16-121" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-122"><a href="#cb16-122" aria-hidden="true" tabindex="-1"></a><span class="in">```{r alt-check}</span></span>
+<span id="cb16-123"><a href="#cb16-123" aria-hidden="true" tabindex="-1"></a>alt <span class="ot">&lt;-</span> <span class="fu">complete_units</span>(ue, units, BY) <span class="sc">|&gt;</span></span>
+<span id="cb16-124"><a href="#cb16-124" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">n_vent =</span> <span class="fu">sum</span>(detected <span class="sc">&amp;</span> habitat3 <span class="sc">==</span> <span class="st">"Vent"</span>),</span>
+<span id="cb16-125"><a href="#cb16-125" aria-hidden="true" tabindex="-1"></a>            <span class="at">n_nonvent =</span> <span class="fu">sum</span>(detected <span class="sc">&amp;</span> habitat3 <span class="sc">!=</span> <span class="st">"Vent"</span>),</span>
+<span id="cb16-126"><a href="#cb16-126" aria-hidden="true" tabindex="-1"></a>            <span class="at">n_bg =</span> <span class="fu">sum</span>(detected <span class="sc">&amp;</span> habitat3 <span class="sc">==</span> <span class="st">"Background"</span>), <span class="at">.by =</span> <span class="fu">all_of</span>(BY)) <span class="sc">|&gt;</span></span>
+<span id="cb16-127"><a href="#cb16-127" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">alt_class =</span> <span class="fu">case_when</span>(n_vent <span class="sc">&gt;=</span> <span class="dv">1</span> <span class="sc">&amp;</span> n_bg <span class="sc">==</span> <span class="dv">0</span> <span class="sc">~</span> <span class="st">"vent_only"</span>,</span>
+<span id="cb16-128"><a href="#cb16-128" aria-hidden="true" tabindex="-1"></a>                               n_vent <span class="sc">&gt;=</span> <span class="dv">1</span> <span class="sc">&amp;</span> n_nonvent <span class="sc">&gt;=</span> <span class="dv">1</span> <span class="sc">~</span> <span class="st">"shared"</span>,</span>
+<span id="cb16-129"><a href="#cb16-129" aria-hidden="true" tabindex="-1"></a>                               n_nonvent <span class="sc">&gt;=</span> <span class="dv">1</span> <span class="sc">~</span> <span class="st">"nonvent_only"</span>,</span>
+<span id="cb16-130"><a href="#cb16-130" aria-hidden="true" tabindex="-1"></a>                               <span class="cn">TRUE</span> <span class="sc">~</span> <span class="st">"below_filter"</span>))</span>
+<span id="cb16-131"><a href="#cb16-131" aria-hidden="true" tabindex="-1"></a><span class="fu">count</span>(alt, alt_class)</span>
+<span id="cb16-132"><a href="#cb16-132" aria-hidden="true" tabindex="-1"></a><span class="co"># the new vent_only class is the ALT vent-only class</span></span>
+<span id="cb16-133"><a href="#cb16-133" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">sum</span>(alt<span class="sc">$</span>alt_class <span class="sc">==</span> <span class="st">"vent_only"</span>) <span class="sc">==</span> <span class="fu">sum</span>(pair_class<span class="sc">$</span>class <span class="sc">==</span> <span class="st">"vent_only"</span>))</span>
+<span id="cb16-134"><a href="#cb16-134" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb16-135"><a href="#cb16-135" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-136"><a href="#cb16-136" aria-hidden="true" tabindex="-1"></a><span class="fu"># Save</span></span>
+<span id="cb16-137"><a href="#cb16-137" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-138"><a href="#cb16-138" aria-hidden="true" tabindex="-1"></a><span class="in">```{r save}</span></span>
+<span id="cb16-139"><a href="#cb16-139" aria-hidden="true" tabindex="-1"></a><span class="fu">dir.create</span>(<span class="st">"output-tables"</span>, <span class="at">showWarnings =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb16-140"><a href="#cb16-140" aria-hidden="true" tabindex="-1"></a>ue <span class="sc">|&gt;</span></span>
+<span id="cb16-141"><a href="#cb16-141" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(unit, habitat3, field, <span class="fu">all_of</span>(BY), tpm, share, detected) <span class="sc">|&gt;</span></span>
+<span id="cb16-142"><a href="#cb16-142" aria-hidden="true" tabindex="-1"></a>  <span class="fu">write_csv</span>(<span class="st">"output-tables/05_pair_unit.csv.gz"</span>)</span>
+<span id="cb16-143"><a href="#cb16-143" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(pair_class, <span class="st">"output-tables/05_pair_class.csv"</span>)</span>
+<span id="cb16-144"><a href="#cb16-144" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(null_counts, <span class="st">"output-tables/05_null_counts.csv"</span>)</span>
+<span id="cb16-145"><a href="#cb16-145" aria-hidden="true" tabindex="-1"></a><span class="fu">imap</span>(nulls, \(x, nm) <span class="fu">mutate</span>(x<span class="sc">$</span>features, <span class="at">run =</span> nm)) <span class="sc">|&gt;</span> <span class="fu">list_rbind</span>() <span class="sc">|&gt;</span></span>
+<span id="cb16-146"><a href="#cb16-146" aria-hidden="true" tabindex="-1"></a>  <span class="fu">write_csv</span>(<span class="st">"output-tables/05_null_features.csv"</span>)</span>
+<span id="cb16-147"><a href="#cb16-147" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb16-148"><a href="#cb16-148" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-149"><a href="#cb16-149" aria-hidden="true" tabindex="-1"></a><span class="fu"># QC</span></span>
+<span id="cb16-150"><a href="#cb16-150" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-151"><a href="#cb16-151" aria-hidden="true" tabindex="-1"></a><span class="in">```{r qc}</span></span>
+<span id="cb16-152"><a href="#cb16-152" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(</span>
+<span id="cb16-153"><a href="#cb16-153" aria-hidden="true" tabindex="-1"></a>  <span class="fu">n_distinct</span>(units<span class="sc">$</span>unit) <span class="sc">==</span> <span class="dv">19</span>,</span>
+<span id="cb16-154"><a href="#cb16-154" aria-hidden="true" tabindex="-1"></a>  <span class="fu">identical</span>(<span class="fu">sort</span>(<span class="fu">unique</span>(<span class="fu">as.character</span>(units<span class="sc">$</span>habitat3))), <span class="fu">c</span>(<span class="st">"Background"</span>, <span class="st">"Plume"</span>, <span class="st">"Vent"</span>)),</span>
+<span id="cb16-155"><a href="#cb16-155" aria-hidden="true" tabindex="-1"></a>  <span class="sc">!</span><span class="fu">anyDuplicated</span>(<span class="fu">select</span>(pair_class, <span class="fu">all_of</span>(BY))),</span>
+<span id="cb16-156"><a href="#cb16-156" aria-hidden="true" tabindex="-1"></a>  <span class="fu">all</span>(pair_class<span class="sc">$</span>n_vent <span class="sc">&lt;=</span> <span class="fu">sum</span>(units<span class="sc">$</span>habitat3 <span class="sc">==</span> <span class="st">"Vent"</span>)),</span>
+<span id="cb16-157"><a href="#cb16-157" aria-hidden="true" tabindex="-1"></a>  <span class="fu">all</span>(pair_class<span class="sc">$</span>n_background <span class="sc">&lt;=</span> <span class="fu">sum</span>(units<span class="sc">$</span>habitat3 <span class="sc">==</span> <span class="st">"Background"</span>)),</span>
+<span id="cb16-158"><a href="#cb16-158" aria-hidden="true" tabindex="-1"></a>  <span class="sc">!</span><span class="fu">anyNA</span>(pair_class<span class="sc">$</span>origin),</span>
+<span id="cb16-159"><a href="#cb16-159" aria-hidden="true" tabindex="-1"></a>  <span class="fu">all</span>(<span class="fu">abs</span>(<span class="fu">map_dbl</span>(nulls, \(x) <span class="fu">sum</span>(x<span class="sc">$</span>summary<span class="sc">$</span>observed)) <span class="sc">-</span></span>
+<span id="cb16-160"><a href="#cb16-160" aria-hidden="true" tabindex="-1"></a>          <span class="fu">map_dbl</span>(nulls, \(x) <span class="fu">nrow</span>(x<span class="sc">$</span>features))) <span class="sc">&lt;</span> <span class="fl">1e-6</span>)</span>
+<span id="cb16-161"><a href="#cb16-161" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb16-162"><a href="#cb16-162" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
+</div></div></div></div></div>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>Hu Lab · Texas A&amp;M University, Department of Oceanography</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    </div>
+    <div class="nav-footer-right">
+<p>Built with <a href="https://quarto.org">Quarto</a></p>
+</div>
+  </div>
+</footer>
+
+
+
+
+</body></html>
