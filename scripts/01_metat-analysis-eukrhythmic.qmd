@@ -5,7 +5,8 @@ format:
   html:
     toc: true
     code-fold: show
-    eval: FALSE
+execute:
+  eval: false    # cluster-only steps; run on HPRC, not locally
 ---
 # Set up
 
@@ -47,7 +48,7 @@ For assembly groupings, we want diversity represented, but too much diversity ma
 
 Here, we decided to separate by vent field, sample type (vent vs. non-vent), and if there were many vents (like in the MCR sites), each vent was split into it's own assembly. Based on the 18S analysis, we know that vents even meters apart from one another can have very distinct and diverse communities. For the MCR work, some of the vent (in situ) samples were paired with shipboard grazing assays. These are assembled with the vent samples (as the original fluid was the same) and represent time final for the grazing experiments.
 
-Use: `R/hprc/01_create_samplelist.R`
+Use: `R/hprc/01_create_samplelist_HPRC.R`
 ```{r}
 #| echo: false
 # head(fastq_list)
@@ -103,9 +104,9 @@ Location on HPRC: `/scratch/group/hu-lab/frenemies`
 
 ## Process counts with tximport
 
-First run `R/hprc/01_create_samplelist.R`. This will output a sample list ready to be run with the tximport step.
+First run `R/hprc/01_create_samplelist_HPRC.R`. This will output a sample list ready to be run with the tximport step.
 Use: 
-Then execute `R/hprc/02_run_tximport.R`. This will import all salmon count files and process transcript length to get transcript-level estimates as counts.
+Then execute `R/hprc/02_run_tximport_HPRC.R`. This will import all salmon count files and process transcript length to get transcript-level estimates as counts.
 
 Output from above includes 2 RData files. `tximport-feb-2025.RData` is a txi class objects for the MCR and GR data and `dfs_gr_mcr_feb2025.RData` has large dataframes with the TPM values from the txi objects.
 
@@ -126,7 +127,7 @@ From `dfs_gr_mcr_feb2025.RData` we need to create downstream files that can be m
 
 ## Align with annotation information
 
-Use script `R/hprc/03_compile_dfs.R`.
+Use script `R/hprc/03_compile_dfs_HPRC.R`.
 
 ```{r}
 # Compile large datasets for use in R. 

@@ -418,12 +418,11 @@ Circles = PERMANOVA p < 0.05; triangles = n.s. Filled = homogeneous dispersion (
 
 ```{r save-paired}
 #| message: true
-PAIRED_FIELDS <- c("Gorda Ridge", "Von Damm", "Piccard")
-PAIRED_DEPTH  <- 4L   # grain fixed by the ladder above
+# fields, depth and the per-transcript floor come from config/params.yml
 
 if (WRITE_HANDOFF || paired_is_stale()) {
-  paired_L4 <- prep_paired(long, fields = PAIRED_FIELDS, depth = PAIRED_DEPTH)
-  save_paired(paired_L4, fields = PAIRED_FIELDS, depth = PAIRED_DEPTH)
+  paired_L4 <- prep_paired(long)
+  save_paired(paired_L4)
   rm(paired_L4); invisible(gc())
 } else {
   message("paired_L4.RData is up to date; not rebuilt.")

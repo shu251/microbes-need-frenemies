@@ -391,7 +391,7 @@ coupled_r_fig <- coupling_check |>
   scale_shape_manual(values = c(`TRUE` = 16, `FALSE` = 1), name = "p < 0.05") +
   scale_x_continuous(breaks = 2:4) +
   labs(x = "PCoA axes compared", y = "Procrustes r", color = NULL) +
-  theme_classic(base_size = 11) +
+  theme_classic(base_size = 11)
   
 # All values were p < 0.05
   # geom_errorbar(aes(xmin = ci_low, xmax = ci_high), width = 0.25, color = "#b74a70", linewidth = 1.5) +
@@ -427,7 +427,7 @@ Pre-process data for use. Same input as 02, 04 and 06 (`R/prep_paired.R`): Gorda
 
 ```{r shared-prep}
 #| message: true
-paired_mod <- load_paired(fields = FIELDS_IN_SCOPE, depth = CHOSEN_DEPTH)  # built at the end of 02
+paired_mod <- load_paired()  # built at the end of 02
 # CHECK STATS
 n_distinct(paired_mod$sample_id) # Number of libraries
 n_distinct(paired_mod[[UNIT_COL]]) # Number of biological units
@@ -930,7 +930,7 @@ if (!file.exists(KEGG_BRITE_FILE)) {
        "  curl -o ", KEGG_BRITE_FILE, " \"https://rest.kegg.jp/get/br:ko00001\"\n",
        "then re-run.", call. = FALSE)
 }
-# >SKH: shared parser R/read_brite.R (same map 05, 05b and 06 use; 2026-10-12)
+# >SKH: shared parser R/kegg.R (same map 05, 05b and 06 use; 2026-10-12)
 brite_map <- read_brite_level_b(KEGG_BRITE_FILE, exclude_a = KEGG_EXCLUDE_A) |>
   select(ko_id, kegg_a, kegg, description, n_cat)
 

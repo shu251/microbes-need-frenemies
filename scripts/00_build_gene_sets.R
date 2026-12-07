@@ -69,7 +69,7 @@ if (!identical(normalizePath(getwd(), winslash = "/"),
   message("[gene-sets] working directory set to project root: ", project_root)
 }
 
-source("R/read_brite.R")
+source("R/kegg.R")
 
 
 # ==============================================================================

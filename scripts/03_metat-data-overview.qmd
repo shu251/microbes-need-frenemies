@@ -256,7 +256,7 @@ Builds the same KO table 04-07 use (`paired_L4.RData`, written at the end of 02)
 
 ```{r diag-build}
 #| message: true
-paired_ko <- load_paired(fields = c("Gorda Ridge", "Von Damm", "Piccard"), depth = 4)
+paired_ko <- load_paired()
 
 ko_mats <- c("normalize", "hellinger", "rclr") |>
   set_names() |>
