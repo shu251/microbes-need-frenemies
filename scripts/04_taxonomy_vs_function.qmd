@@ -50,9 +50,12 @@ fit_contrasts <- function(d, meta, matrix_label, min_per_field = 3,
                           permutations = 9999, seed = 20260730) {
   m <- meta[match(labels(d), meta$sample_unit), ]
 
-  one_test <- function(dd, mm, rhs, term, label) {
+  # perm_blocks: optional factor; permutations are restricted within its levels.
+  one_test <- function(dd, mm, rhs, term, label, perm_blocks = NULL) {
+    perms <- if (is.null(perm_blocks)) permutations else
+      permute::how(nperm = permutations, blocks = factor(perm_blocks))
     r <- run_permanova(dd, mm, formula_rhs = rhs,
-                       permutations = permutations, seed = seed)
+                       permutations = perms, seed = seed)
     tibble::tibble(
       contrast = label,
       R2 = r$R2[r$term == term],
@@ -64,7 +67,10 @@ fit_contrasts <- function(d, meta, matrix_label, min_per_field = 3,
 
   out <- list(
     one_test(d, m, ~ vent_bin + field, "vent_bin", "Vent vs. non-vent"),
-    one_test(d, m, ~ vent_bin + field, "field",    "Vent field (all units)")
+    # Field after habitat: marginal term in ~ vent_bin + field, units shuffled
+    # only within habitat (vent or non-vent), so habitat stays fixed.
+    one_test(d, m, ~ vent_bin + field, "field", "Vent field (after habitat)",
+             perm_blocks = m$vent_bin)
   )
 
   vent_ids <- m$sample_unit[m$vent_bin == "Vent"]
@@ -241,7 +247,7 @@ env_effects
 
 * For the vent vs. non-vent comparison, both the taxonomic and functional profiles separate by habitat. **Therefore there is a true difference in composition between vent and non-vent samples.**
 
-* Once habitat is accounted for, vent field has little effect on either matrix.
+* Once habitat is accounted for, vent field has little effect on either matrix. The field row is the marginal field term from `~ vent_bin + field` (field after habitat), with units shuffled only within habitat (Anderson & ter Braak 2003).
 
 * The vent-units-only field test is not run: Piccard has 2 vent units, below `min_per_field = 3`, so that row is absent by design. Do not report a within-vent field R².
 
@@ -642,6 +648,75 @@ q1_per_var |> print(n = Inf)
 
 
 
+#### Figure 2: dbRDA constrained by temperature
+
+Constrained ordination for Figure 2. One constraint (temperature, the only variable forward-selected for taxonomy and significant alone for both levels), so the x-axis (dbRDA1) is the variation explained by temperature and the y-axis (MDS1) is the largest remaining unconstrained axis. Axis percentages are shares of total among-vent variation.
+
+```{r q1-dbrda-fig2-fit}
+#| message: true
+set.seed(params$seed)
+
+q1_fig2 <- purrr::imap(q1_mats, function(m, lvl) {
+  env <- env_model[match(labels(m$dist), env_model$unit), ]
+  stopifnot(identical(env$unit, labels(m$dist)))
+  d <- m$dist
+  mod <- vegan::dbrda(d ~ TEMP, data = env)
+  perm <- vegan::anova.cca(mod, permutations = N_PERM_MODEL)
+
+  # % of total among-vent variation: constrained axis, then first residual axis
+  eig <- c(mod$CCA$eig, mod$CA$eig)[1:2]
+  pct <- round(100 * eig / mod$tot.chi, 1)
+
+  sites <- vegan::scores(mod, display = "sites", choices = 1:2, scaling = "sites") |>
+    as.data.frame() |>
+    tibble::rownames_to_column("unit") |>
+    rlang::set_names(c("unit", "ax1", "ax2")) |>
+    left_join(select(env_vent, unit, field, TEMP), by = "unit")
+
+  stats <- tibble::tibble(level = lvl, constraint = "TEMP",
+                          R2 = vegan::RsquareAdj(mod)$r.squared,
+                          adjR2 = vegan::RsquareAdj(mod)$adj.r.squared,
+                          F = perm$F[1], p = perm$`Pr(>F)`[1],
+                          pct_dbRDA1 = pct[1], pct_MDS1 = pct[2])
+
+  list(sites = sites, axes = names(eig), pct = pct, stats = stats)
+})
+
+q1_fig2_stats <- purrr::map_dfr(q1_fig2, "stats") |>
+  mutate(across(c(R2, adjR2, F), \(x) round(x, 3)))
+q1_fig2_stats
+```
+
+```{r q1-dbrda-fig2-plot}
+#| fig-width: 6
+#| fig-height: 9
+q1_fig2_plots <- purrr::imap(q1_fig2, function(f, lvl) {
+  s <- f$sites
+  reach <- 0.9 * max(abs(s$ax1))
+  ggplot(s, aes(ax1, ax2)) +
+    geom_hline(yintercept = 0, linewidth = 1, linetype = 2, color = "grey75") +
+    geom_vline(xintercept = 0, linewidth = 1, linetype = 2, color = "grey75") +
+    geom_point(aes(fill = TEMP, shape = field), size = 4, color = "grey20", stroke = 1) +
+    annotate("segment", x = 0, y = 0, xend = reach, yend = 0, linewidth = 1,
+             arrow = arrow(length = unit(0.2, "cm"))) +
+    annotate("label", x = reach, y = 0, label = "TEMP", size = 3, vjust = 1.6,
+             label.size = 0, fill = "white", alpha = 0.8) +
+    scale_shape_manual(values = c(21, 22, 23), name = NULL) +
+    scale_fill_viridis_c(option = "inferno", name = "Temp (°C)") +
+    coord_equal(clip = "off") +
+    labs(x = glue::glue("{f$axes[1]} ({f$pct[1]}%)"),
+         y = glue::glue("{f$axes[2]} ({f$pct[2]}%)"),
+         title = if (lvl == "ko") "Function" else "Taxonomy",
+         subtitle = glue::glue("dbRDA adj R² = {round(f$stats$adjR2, 3)}, p = {signif(f$stats$p, 2)}")) +
+    theme_bw(base_size = 10) +
+    theme(panel.grid = element_blank())
+})
+
+patchwork::wrap_plots(q1_fig2_plots, nrow = 2, guides = "collect") +
+  patchwork::plot_annotation(tag_levels = "A")
+# ggsave("figures/fig2-dbrda-temp.svg", width = 6, height = 9, device = "svg", limitsize = FALSE)
+```
+
 ```{r q1-pcoa-envfit}
 #| message: true
 # Unconstrained PCoA of the full vent-only distance matrix, with environmentalvariables fitted afterwards (envfit). Unlike the dbRDA biplot, the axes show % of TOTAL among-vent variation, so the figure cannot overstate how muchof the community the environment explains.
@@ -786,6 +861,7 @@ readr::write_csv(env_vent, "output-tables/04_q1_env_vent.csv")
 readr::write_csv(q1_summary,"output-tables/04_q1_dbrda_summary.csv")
 readr::write_csv(q1_per_var,"output-tables/04_q1_dbrda_per_variable.csv")
 readr::write_csv(q1_envfit,"output-tables/04_q1_pcoa_envfit.csv")
+readr::write_csv(q1_fig2_stats,"output-tables/04_q1_dbrda_fig2.csv")
 
 # Sensitivity check on the imputed vent unit.
 readr::write_csv(q1_imputation_check, "output-tables/04_q1_imputation_sensitivity.csv")

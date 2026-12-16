@@ -693,6 +693,66 @@ group_summary |>
   write_csv("output-tables/03_taxa_vent_vs_nonvent_group.csv")
 ```
 
+### Table S2b: class-level share of each unit's expression
+
+One row per class-level lineage (`cur_L4`), labelled "group; class". One column per
+biological unit (replicate libraries averaged), ordered by vent field (Von Damm, Piccard,
+Gorda Ridge) and, within a field, vent > plume > background. Each unit value is the
+lineage's % of that unit's retained protistan transcript expression (scaledTPM, the same
+denominator as `fig_group_bars`), so every unit column sums to 100%.
+
+The three right-hand columns are habitat values: the **mean of the per-unit %** over the
+units of that habitat (absent = 0%), so each unit counts equally. They are not pooled
+scaledTPM; pooling would let the deepest libraries dominate. Each habitat column also sums
+to 100%.
+
+```{r taxa-by-unit-L4}
+# Column order: vent field, then Vent > Plume > Background, then figure order
+unit_cols <- unit_table(paired) |>
+  mutate(field = factor(field, levels = order_field),
+         fig_order = match(unit, order_sample_names)) |>
+  arrange(field, habitat3, fig_order) |>
+  mutate(unit_label = label_sample_names[unit])
+stopifnot(!anyNA(unit_cols$unit_label))
+
+l4_by_unit <- l4_unit |>
+  complete_units(select(unit_cols, unit, vent_bin, habitat3, field),
+                 c("cur_group", "cur_L4")) |>
+  mutate(pct = 100 * share)
+
+# Habitat value = mean over that habitat's units of the per-unit % (absent = 0)
+n_units <- count(unit_cols, habitat3)
+l4_by_habitat <- l4_by_unit |>
+  summarise(pct = mean(pct), .by = c(cur_group, cur_L4, habitat3)) |>
+  left_join(n_units, by = "habitat3") |>
+  mutate(col = glue("{habitat3} mean % ({n} units)")) |>
+  select(cur_group, cur_L4, col, pct) |>
+  pivot_wider(names_from = col, values_from = pct)
+
+l4_table <- l4_by_unit |>
+  left_join(select(unit_cols, unit, unit_label), by = "unit") |>
+  mutate(unit_label = factor(unit_label, levels = unit_cols$unit_label)) |>
+  arrange(unit_label) |>
+  select(cur_group, cur_L4, unit_label, pct) |>
+  pivot_wider(names_from = unit_label, values_from = pct) |>
+  left_join(l4_by_habitat, by = c("cur_group", "cur_L4")) |>
+  # "group; class"; a class name repeated within a group gets its phylum in brackets
+  mutate(taxon = paste(cur_group, taxon_label(cur_L4), sep = "; "),
+         taxon = if_else(taxon %in% taxon[duplicated(taxon)],
+                         paste0(taxon, " [", str_remove(str_split_i(cur_L4, "; ", 3), "^[^-]*-"), "]"),
+                         taxon),
+         cur_group = factor(cur_group, levels = SUPERGROUP_0_ordering)) |>
+  arrange(cur_group, desc(.data[[grep("^Vent mean", names(l4_by_habitat), value = TRUE)]])) |>
+  mutate(cur_group = as.character(cur_group)) |>
+  relocate(taxon, .after = cur_L4)
+stopifnot(!anyDuplicated(l4_table$taxon))
+
+# Check: every unit and habitat column sums to 100%
+l4_table |> summarise(across(where(is.numeric), sum)) |> unlist() |> range()
+
+write_csv(l4_table, "output-tables/03_taxa_L4_by_unit.csv")
+```
+
 
 ```{r}
 habitat_pal <- c(Vent = "#b74a70", `Non-vent` = "#346D6E")
@@ -831,6 +891,7 @@ fig3a <- ggplot(f3_heat, aes(unit_lab, row_lab, fill = rclr)) +
 fig3a
 dir.create("figures", showWarnings = FALSE)
 ggsave("figures/03_fig3A_kegg_units.svg", fig3a, width = 7, height = 6)
+saveRDS(fig3a, "output-tables/03_fig3a.rds")  # read by 06 (fig3-combined) to pair with Fig 3B
 
 write_csv(kegg_by_habitat, "output-tables/03_kegg_by_habitat.csv")
 write_csv(composition_kegg, "output-tables/03_composition_kegg.csv")

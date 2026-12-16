@@ -16,7 +16,7 @@ Sections:
 
 1. Class counts against the depth-thinned null (from 05).
 2. KEGG level-B representation in each class (Fisher's exact test, BH) -> **Fig 3B**.
-3. Lineages: how many functions each lineage has and how many reach vents (**Fig 4A**), and which lineages carry the vent and background functions (**Fig 4B**). Bars per lineage -> **Fig S5**.
+3. Lineages: how many functions each lineage has and how many reach vents (**Fig 4A**), and which lineages express the vent and background functions (**Fig 4B**). Bars per lineage -> **Fig S5**.
 4. Evidence of prokaryote origin, by class and lineage.
 5. Relative expression bubbles (lineage x level-B share of protistan expression).
 
@@ -129,6 +129,183 @@ ggsave("figures/06_fig3B_class_kegg_enrichment.svg", fig3b, width = 7, height = 
 
 > Fig 3B draft legend: Representation of KEGG level-B categories among taxon-specific functions in each occurrence class (log2 observed / expected, 0.5 pseudocount; orange, over-represented; purple, under-represented; values beyond +/-2 shown at 2). Black dots, BH q <= 0.05 (Fisher's exact test). Universe: all detected taxon-specific functions mapped to level B (all four classes).
 
+```{r fig-enrichment-lollipop}
+#| fig-width: 7
+#| fig-height: 7
+#| warning: false
+# Lollipop version of Fig 3B: one panel per distribution category (uses set_n from fig-enrichment)
+pal3b <- replace(class_pal, "shared", "grey45")  # darker grey so Shared lollipops read on white
+
+fig3b_lollipop <- enrich |>
+  mutate(ord = log2_ratio[match(paste("vent_only", description),
+                                paste(set, description))],
+         description = fct_reorder(description, ord),
+         a_description = str_wrap(a_description, 14),
+         sig = factor(if_else(sig, "q <= 0.05", "n.s."), levels = c("q <= 0.05", "n.s."))) |>
+  ggplot(aes(log2_ratio, description, colour = set)) +
+  geom_vline(xintercept = 0, colour = "grey40", linewidth = 0.3) +
+  geom_segment(aes(x = 0, xend = log2_ratio, yend = description), linewidth = 0.6) +
+  geom_point(aes(fill = set, shape = sig), size = 2.2, stroke = 0.8) +
+  scale_colour_manual(values = pal3b, aesthetics = c("colour", "fill"), guide = "none") +
+  scale_shape_manual(values = c("q <= 0.05" = 21, "n.s." = 1), name = NULL,
+                     guide = guide_legend(override.aes = list(colour = "black", fill = "black"))) +
+  scale_x_continuous(breaks = seq(-1, 1, 0.5), expand = expansion(mult = 0.08)) +
+  facet_grid(a_description ~ set, scales = "free_y", space = "free_y", switch = "y",
+             labeller = labeller(set = deframe(select(set_n, set, lab)))) +
+  labs(x = "log2 observed / expected", y = NULL) +
+  theme_minimal(base_size = 9) +
+  theme(panel.grid.minor = element_blank(), panel.grid.major.y = element_line(colour = "grey92"),
+        panel.border = element_rect(colour = "grey70", fill = NA, linewidth = 0.3),
+        strip.placement = "outside", legend.position = "bottom",
+        strip.text.y.left = element_text(angle = 0, face = "bold", hjust = 1),
+        strip.text.x = element_text(face = "bold"),
+        axis.text = element_text(colour = "black"))
+fig3b_lollipop
+# ggsave("figures/06_fig3B_class_kegg_enrichment_lollipop.svg", fig3b_lollipop, width = 9, height = 6)
+```
+
+> Fig 3B (lollipop) draft legend: Representation of KEGG level-B categories among taxon-specific functions in each distribution category (log2 observed / expected, 0.5 pseudocount; right of the line, over-represented; left, under-represented). One panel per distribution category; n = taxon-specific functions in that category mapped to level B. Filled points, BH q <= 0.05 (Fisher's exact test); open points, not significant. Universe: all detected taxon-specific functions mapped to level B (all four distribution categories).
+
+```{r fig3-combined}
+#| fig-width: 16
+#| fig-height: 6
+#| warning: false
+#| message: true
+# Fig 3A (built in 03_metat-data-overview.qmd) beside the lollipop Fig 3B.
+# Skipped if fig3a is neither in the session nor saved by 03.
+# Lollipop rows are re-ordered to match fig3a (level-A blocks, rows within blocks) so level-B rows line up.
+# fig3a is saved by 03_metat-data-overview.qmd; load it if it isn't already in the session
+if (!exists("fig3a") && file.exists("output-tables/03_fig3a.rds")) {
+  fig3a <- readRDS("output-tables/03_fig3a.rds")
+}
+
+if (exists("fig3a")) {
+  # fig3a's row order (bottom to top), taken from the plot itself
+  f3a_order <- fig3a$data |>
+    distinct(description, row_lab) |>
+    arrange(row_lab) |>
+    pull(description)
+  stopifnot(setequal(f3a_order, unique(as.character(fig3b_lollipop$data$description))))
+
+  # same rows, same order, same level-A blocks; y labels come from fig3a only
+  fig3b_lollipop_aligned <- fig3b_lollipop
+  fig3b_lollipop_aligned$data <- fig3b_lollipop$data |>
+    mutate(description = factor(as.character(description), levels = f3a_order))
+  fig3b_lollipop_aligned <- fig3b_lollipop_aligned +
+    theme(axis.text.y = element_blank(), strip.text.y.left = element_blank(),
+          panel.spacing.y = grid::unit(2, "pt"))
+
+  # Alignment check on the built plots: level-A block and y-axis rows, top to bottom
+  built_rows <- function(p, strip_stars = FALSE) {
+    b <- ggplot_build(p)
+    lay <- b$layout$layout
+    map_dfr(which(lay$COL == 1), \(i) {
+      labs <- rev(b$layout$panel_params[[i]]$y$get_labels())
+      if (strip_stars) labs <- str_remove(labs, " \\*+$")
+      tibble(level_A = str_squish(as.character(lay$a_description[i])), level_B = labs)
+    }) |> mutate(row = row_number(), .before = 1)
+  }
+  rows_3a <- built_rows(fig3a, strip_stars = TRUE)
+  rows_3b <- built_rows(fig3b_lollipop_aligned)
+  alignment <- full_join(rows_3a, rows_3b, by = "row", suffix = c("_3A", "_3B")) |>
+    mutate(match = level_A_3A == level_A_3B & level_B_3A == level_B_3B)
+  print(alignment, n = Inf)
+  stopifnot("Fig 3A and 3B level-B rows are not aligned" = isTRUE(all(alignment$match)))
+  message(glue("Alignment check passed: {nrow(alignment)} level-B rows match in order and level-A block."))
+
+  fig3a + fig3b_lollipop_aligned + patchwork::plot_layout(nrow = 1, widths = c(1, 1.1))
+} else {
+  message("fig3a not found: render 03_metat-data-overview.qmd first (it saves output-tables/03_fig3a.rds).")
+}
+```
+
+```{r fig-enrichment-lollipop-single}
+#| fig-width: 6
+#| fig-height: 8
+#| warning: false
+# Single-panel lollipop version of Fig 3B: all four distribution categories in one panel
+# (uses set_n from fig-enrichment and pal3b from fig-enrichment-lollipop)
+set_n_lab <- set_n |>
+  mutate(lab = paste0(str_replace(lab, "\n", " ("), ")")) |>
+  select(set, lab) |> deframe()
+# one panel: four lollipops per level-B row, one per distribution category (Vent on top)
+offs3b <- setNames(c(0.27, 0.09, -0.09, -0.27), CLASSES)
+
+f3b_single_data <- enrich |>
+  mutate(ord = log2_ratio[match(paste("vent_only", description),
+                                paste(set, description))],
+         description = fct_reorder(description, ord),
+         a_description = str_wrap(a_description, 14),
+         sig = factor(if_else(sig, "q <= 0.05", "n.s."), levels = c("q <= 0.05", "n.s.")))
+
+lolli_layers <- map(CLASSES, \(cl) {
+  d <- \(x) filter(x, set == cl)
+  list(geom_segment(data = d, aes(x = 0, xend = log2_ratio, yend = description,
+                                  alpha = sig), linewidth = 0.6,
+                    position = position_nudge(y = offs3b[[cl]])),
+       geom_point(data = d, aes(fill = if_else(sig == "q <= 0.05", set, NA), alpha = sig),
+                  shape = 21, size = 1.8, stroke = 0.7,
+                  position = position_nudge(y = offs3b[[cl]])))
+})
+
+fig3b_lollipop_single <- ggplot(f3b_single_data, aes(log2_ratio, description, colour = set)) +
+  geom_vline(xintercept = 0, colour = "grey40", linewidth = 0.3) +
+  lolli_layers +
+  scale_colour_manual(values = pal3b, labels = set_n_lab, breaks = CLASSES, name = NULL,
+                      aesthetics = c("colour", "fill"), na.value = "white") +
+  scale_alpha_manual(values = c("q <= 0.05" = 1, "n.s." = 0.6), name = NULL,
+                     labels = c("q <= 0.05" = "q <= 0.05 (filled)", "n.s." = "n.s. (open, faded)")) +
+  guides(fill = "none",
+         colour = guide_legend(order = 1, nrow = 2, override.aes = list(alpha = 1, fill = pal3b, size = 2.5)),
+         alpha = guide_legend(order = 2, override.aes = list(colour = "black", fill = c("black", "white"), size = 2.5))) +
+  scale_x_continuous(breaks = seq(-1, 1, 0.5), expand = expansion(mult = 0.08)) +
+  facet_grid(a_description ~ ., scales = "free_y", space = "free_y", switch = "y") +
+  labs(x = "log2 observed / expected", y = NULL) +
+  theme_minimal(base_size = 9) +
+  theme(panel.grid.minor = element_blank(), panel.grid.major.y = element_line(colour = "grey92"),
+        panel.border = element_rect(colour = "grey70", fill = NA, linewidth = 0.3),
+        strip.placement = "outside", legend.position = "bottom", legend.box = "vertical",
+        strip.text.y.left = element_text(angle = 0, face = "bold", hjust = 1),
+        axis.text = element_text(colour = "black"))
+fig3b_lollipop_single
+# ggsave("figures/06_fig3B_class_kegg_enrichment_lollipop_single.svg", fig3b_lollipop_single,width = 6, height = 8)
+```
+
+> Fig 3B (single-panel lollipop) draft legend: Representation of KEGG level-B categories among taxon-specific functions in each distribution category (log2 observed / expected, 0.5 pseudocount; right of the line, over-represented; left, under-represented). Each row has one lollipop per distribution category (top to bottom: vent, plume, shared, background); n = taxon-specific functions in that category mapped to level B. Filled points, BH q <= 0.05 (Fisher's exact test); open, faded points, not significant. Universe: all detected taxon-specific functions mapped to level B (all four distribution categories).
+
+```{r fig3-combined-single}
+#| fig-width: 8
+#| fig-height: 7
+#| warning: false
+#| message: true
+# Fig 3A beside the single-panel lollipop Fig 3B, rows matched to fig3a and checked as in fig3-combined.
+# Same pairing as fig3-combined (uses fig3a, f3a_order and built_rows() from that chunk)
+if (exists("fig3a")) {
+  fig3b_single_aligned <- fig3b_lollipop_single
+  fig3b_single_aligned$data <- fig3b_lollipop_single$data |>
+    mutate(description = factor(as.character(description), levels = f3a_order))
+  fig3b_single_aligned <- fig3b_single_aligned +
+    theme(axis.text.y = element_blank(), strip.text.y.left = element_blank(),
+          panel.spacing.y = grid::unit(2, "pt"))
+
+  alignment_single <- full_join(built_rows(fig3a, strip_stars = TRUE),
+                                built_rows(fig3b_single_aligned),
+                                by = "row", suffix = c("_3A", "_3B")) |>
+    mutate(match = level_A_3A == level_A_3B & level_B_3A == level_B_3B)
+  print(alignment_single, n = Inf)
+  stopifnot("Fig 3A and single-panel 3B level-B rows are not aligned" =
+              isTRUE(all(alignment_single$match)))
+  message(glue("Alignment check passed: {nrow(alignment_single)} level-B rows match in order and level-A block."))
+
+  fig3a + fig3b_single_aligned + patchwork::plot_layout(nrow = 1, widths = c(1.8, 1))
+} else {
+  message("fig3a not found: render 03_metat-data-overview.qmd first (it saves output-tables/03_fig3a.rds).")
+}
+```
+
+
+
+
 # 3. Lineages (Fig 4A, 4B, S5)
 
 Each lineage's own occurrence class uses the same rule as functions, applied to the lineage's summed expression.
@@ -181,17 +358,189 @@ fig4a <- lineage |>
   theme_classic(base_size = 11) +
   theme(panel.grid.major = element_line(colour = "grey90", linetype = "dashed"))
 fig4a
-ggsave("figures/06_fig4A_lineage_functions.svg", fig4a, width = 7, height = 5)
+# ggsave("figures/06_fig4A_lineage_functions.svg", fig4a, width = 7, height = 5)
 ```
 
-Who carries the vent and background functions: each lineage's share of the class's expression (vent functions: summed over vent units; background functions: summed over background units), against how often the lineage occurs in the other habitat.
+```{r fig-4a-distribution-category}
+#| fig-width: 7
+#| fig-height: 5
+# Option B: Fig 4A coloured by each lineage's own distribution category (4 colours, as in Fig 3B/4B);
+# taxonomy stays in the bold labels. Shared lineages are drawn first so the others sit on top.
+fig4a_distribution <- lineage |>
+  mutate(lab = if_else(taxon %in% FIG4_LINEAGES, taxon, NA_character_),
+         lineage_class = factor(lineage_class, levels = CLASSES)) |>
+  arrange(desc(lineage_class == "shared")) |>
+  ggplot(aes(n_fun, frac_at_vent)) +
+  geom_point(aes(fill = lineage_class), shape = 21, size = 2.2, alpha = 0.85,
+             colour = "grey20", stroke = 0.3) +
+  ggrepel::geom_text_repel(aes(label = lab), fontface = "bold", size = 2.5,
+                           min.segment.length = 0, box.padding = 0.4, max.overlaps = Inf,
+                           na.rm = TRUE, seed = 1) +
+  scale_fill_manual(values = class_pal, labels = class_lab, limits = CLASSES, drop = FALSE,
+                    name = "Lineage distribution\ncategory") +
+  scale_x_log10(labels = scales::label_comma()) +
+  scale_y_continuous(labels = scales::percent, limits = c(0, 1)) +
+  labs(x = "Detected taxon-specific functions per lineage (log10)",
+       y = "Share detected at >= 1 vent unit") +
+  theme_classic(base_size = 11) +
+  theme(panel.grid.major = element_line(colour = "grey90", linetype = "dashed"))
+fig4a_distribution
+# ggsave("figures/06_fig4A_lineage_functions_distribution_category.svg", fig4a_distribution, width = 7, height = 5)
+```
 
-```{r carriers}
+```{r fig-4a-supergroup-bars}
+#| fig-width: 7
+#| fig-height: 5.5
+# Fig 4A alternative 1: lineages per supergroup, split by each lineage's distribution category
+# (Fig 3B palette). Bar length = number of lineages; label = vent lineages / total.
+sg_bars <- lineage |>
+  mutate(lineage_class = factor(lineage_class, levels = rev(CLASSES)),
+         cur_group = factor(cur_group, levels = rev(intersect(SUPERGROUP_0_ordering, unique(cur_group)))))
+sg_lab <- sg_bars |>
+  summarise(n = n(), n_vent = sum(lineage_class == "vent_only"), .by = cur_group) |>
+  mutate(lab = glue("{n_vent} / {n}"))
+
+fig4a_bars <- ggplot(sg_bars, aes(y = cur_group, fill = lineage_class)) +
+  geom_bar(width = 0.75, colour = "white", linewidth = 0.2) +
+  geom_text(data = sg_lab, aes(x = n, y = cur_group, label = lab), inherit.aes = FALSE,
+            hjust = -0.15, size = 2.8) +
+  scale_fill_manual(values = class_pal, labels = class_lab, breaks = CLASSES,
+                    name = "Lineage distribution\ncategory") +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.12))) +
+  labs(x = "Lineages (label: vent / total)", y = NULL) +
+  theme_classic(base_size = 11) +
+  theme(axis.text = element_text(colour = "black"),
+        panel.grid.major.x = element_line(colour = "grey90", linetype = "dashed"))
+fig4a_bars
+# ggsave("figures/06_fig4A_supergroup_bars.svg", fig4a_bars, width = 7, height = 5.5)
+```
+
+
+```{r fig-4b-kegg-levelC}
+#| fig-width: 11
+#| fig-height: 6
+#| warning: false
+#| message: true
+# Fig 4B: supergroup x KEGG level-C view of vent-enriched taxon-specific functions.
+# Within each supergroup: vent functions vs. all of that supergroup's functions, per level-C
+# pathway (Fisher's exact, two-sided; BH across all supergroup x pathway tests).
+# Columns: each supergroup's top 3 vent-enriched pathways (>= 3 vent functions, ranked by q).
+# Rows match Fig 4A (supergroup order). Filled dots: q <= 0.05 and over-represented.
+brite_c_full <- read_brite_level_c()
+brite_c <- brite_c_full |>
+  filter(b_description != "Global and overview maps") |>
+  distinct(ko_id, b_description, pathway_name)
+TOP_C_PER_GROUP <- 5
+MIN_VENT_FUN <- 3
+
+enrich_in_group <- function(df, feature) {
+  df |>
+    mutate(fid = paste(cur_L4, ko_id)) |>
+    group_by(cur_group) |>
+    group_modify(\(d, g) {
+      N <- n_distinct(d$fid)
+      n <- n_distinct(d$fid[d$class == "vent_only"])
+      d |>
+        summarise(K = n_distinct(fid), k = n_distinct(fid[class == "vent_only"]),
+                  .by = all_of(feature)) |>
+        mutate(n = n, N = N, expected = K * n / N,
+               log2_ratio = log2((k + 0.5) / (expected + 0.5)),
+               p = pmap_dbl(list(k, K, n, N), \(k, K, n, N)
+                            fisher.test(matrix(c(k, n - k, K - k, N - K - n + k), 2))$p.value))
+    }) |>
+    ungroup() |>
+    mutate(q = p.adjust(p, "BH"))
+}
+
+pair_c <- pairs |>
+  inner_join(brite_c, by = "ko_id", relationship = "many-to-many")
+enrich_c <- enrich_in_group(pair_c, "pathway_name") |>
+  left_join(distinct(brite_c, pathway_name, b_description) |> distinct(pathway_name, .keep_all = TRUE),
+            by = "pathway_name") |>
+  mutate(sig = q <= params$fdr_alpha & log2_ratio > 0)
+
+fig4b_paths <- enrich_c |>
+  filter(log2_ratio > 0, k >= MIN_VENT_FUN) |>
+  arrange(q, desc(log2_ratio)) |>
+  slice_head(n = TOP_C_PER_GROUP, by = cur_group) |>
+  distinct(pathway_name) |> pull()
+message(glue("Fig 4B: {length(fig4b_paths)} level-C pathways; ",
+             "{sum(enrich_c$sig & enrich_c$pathway_name %in% fig4b_paths)} significant supergroup x pathway cells"))
+
+grp_levels <- intersect(SUPERGROUP_0_ordering, unique(lineage$cur_group))
+fig4b_data <- enrich_c |>
+  filter(pathway_name %in% fig4b_paths) |>
+  mutate(cur_group = factor(cur_group, levels = rev(grp_levels)),
+         b_short = str_wrap(b_description, 9))
+path_order <- fig4b_data |> distinct(pathway_name, b_description) |>
+  arrange(b_description, pathway_name) |> pull(pathway_name)
+fig4b_data <- mutate(fig4b_data, pathway_name = factor(pathway_name, levels = path_order))
+
+fig4b_kegg <- ggplot(filter(fig4b_data, k > 0), aes(pathway_name, cur_group)) +
+  geom_point(aes(size = k, color = log2_ratio), shape = 1, stroke = 0.6) +
+  geom_point(data = \(x) filter(x, sig), aes(size = k, fill = log2_ratio),
+             shape = 21, color = "grey15", stroke = 0.4) +
+  scale_fill_gradient2(low = class_pal[["background_only"]], mid = "white",
+                       high = class_pal[["vent_only"]], midpoint = 0, limits = c(-2, 2),
+                       oob = scales::squish, aesthetics = c("colour", "fill"),
+                       name = "log2 observed /\nexpected (vent)") +
+  scale_size_area(max_size = 6, name = "Vent taxon-specific\nfunctions") +
+  scale_y_discrete(drop = FALSE) +
+  facet_grid(. ~ b_short, scales = "free_x", space = "free_x") +
+  labs(x = NULL, y = NULL) +
+  theme_minimal(base_size = 9) +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1, colour = "black"),
+        axis.text.y = element_text(color = "black"),
+        panel.grid.major = element_line(color = "grey95"),
+        strip.text.x = element_text(face = "bold", size = 6),
+        panel.border = element_rect(color = "grey20", fill = NA, linewidth = 0.5),
+        panel.spacing.x = grid::unit(2, "pt"))
+fig4b_kegg
+# ggsave("figures/06_fig4B_kegg_levelC.svg", fig4b_kegg, width = 11, height = 6)
+```
+
+> Fig 4B draft legend: KEGG level-C pathways among vent taxon-specific functions, by supergroup. For each supergroup, vent taxon-specific functions are compared with all of that supergroup's taxon-specific functions (log2 observed / expected, 0.5 pseudocount; Fisher's exact test, BH). Columns are each supergroup's three most vent-enriched pathways (>= 3 vent functions), grouped by level B. Dot size, number of vent taxon-specific functions; filled dots, over-represented at BH q <= 0.05. Rows follow Fig 4A. Note that Fig 4A sorts lineages, whereas Fig 4B describes taxon-specific functions.
+
+```{r fig-4b-top-kos}
+#| message: true
+# Paired supplementary table for Fig 4B: the KOs behind each supergroup x pathway dot.
+# For every plotted cell with vent functions: each KO's number of vent lineages, the lineages,
+# its summed mean share of vent expression, and its prokaryote-origin evidence.
+TOP_KO_PER_CELL <- 5
+fig4b_top_kos <- pair_c |>
+  filter(class == "vent_only", pathway_name %in% fig4b_paths) |>
+  summarise(n_vent_lineages = n_distinct(cur_L4),
+            vent_lineages = paste(sort(unique(taxon)), collapse = ", "),
+            vent_expression = sum(mean_share_vent),
+            prok_origin_lineages = sum(origin == "prokaryote-origin evidence", na.rm = TRUE),
+            .by = c(cur_group, b_description, pathway_name, ko_id)) |>
+  left_join(distinct(brite_c_full, ko_id, ko_name) |> distinct(ko_id, .keep_all = TRUE),
+            by = "ko_id") |>
+  left_join(select(enrich_c, cur_group, pathway_name, pathway_k = k, pathway_log2_ratio = log2_ratio,
+                   pathway_q = q, pathway_sig = sig),
+            by = c("cur_group", "pathway_name")) |>
+  arrange(cur_group, pathway_name, desc(n_vent_lineages), desc(vent_expression)) |>
+  mutate(rank_in_cell = row_number(), .by = c(cur_group, pathway_name)) |>
+  filter(rank_in_cell <= TOP_KO_PER_CELL) |>
+  relocate(cur_group, b_description, pathway_name, pathway_k, pathway_log2_ratio, pathway_q,
+           pathway_sig, rank_in_cell, ko_id, ko_name)
+# the significant cells first, to read off the major trends
+fig4b_top_kos |>
+  filter(pathway_sig) |>
+  select(cur_group, pathway_name, rank_in_cell, ko_name, n_vent_lineages, prok_origin_lineages) |>
+  print(n = 60)
+write_csv(enrich_c, "output-tables/06_fig4B_kegg_levelC_enrichment.csv")
+write_csv(fig4b_top_kos, "output-tables/06_fig4B_top_kos.csv")
+```
+
+Lineage contributions to the vent and background functions: each lineage's share of the class's expression (vent functions: summed over vent units; background functions: summed over background units), against how often the lineage occurs in the other habitat.
+
+```{r lineage-contributions}
 #| message: true
 vent_units <- units$unit[units$habitat3 == "Vent"]
 bg_units   <- units$unit[units$habitat3 == "Background"]
 
-carriers <- pair_unit |>
+lineage_contrib <- pair_unit |>
   inner_join(select(pairs, all_of(BY), class), by = BY) |>
   filter((class == "vent_only" & unit %in% vent_units) |
          (class == "background_only" & unit %in% bg_units)) |>
@@ -201,19 +550,19 @@ carriers <- pair_unit |>
             by = "cur_L4") |>
   mutate(occ_other = if_else(class == "vent_only", occ_bg, occ_vent))
 
-carrier_summary <- carriers |>
+lineage_contrib_summary <- lineage_contrib |>
   summarise(n_lineages = n(), n_fun = sum(n_fun), share = sum(share),
             .by = c(class, lineage_class)) |>
   arrange(class, desc(share))
-carrier_summary
+lineage_contrib_summary
 ```
 
 ```{r fig-4b}
 #| fig-width: 11
 #| fig-height: 5.5
 #| warning: false
-plot_carriers <- function(cl, x_lab) {
-  d <- filter(carriers, class == cl) |>
+plot_lineage_contrib <- function(cl, x_lab) {
+  d <- filter(lineage_contrib, class == cl) |>
     mutate(x = occ_other + withr::with_seed(1, runif(n(), -0.02, 0.02)),
            lab = if_else(min_rank(desc(share)) <= 8 | taxon %in% FIG4_LINEAGES, taxon, NA),
            face = if_else(taxon %in% FIG4_LINEAGES, "bold", "plain"))
@@ -228,22 +577,22 @@ plot_carriers <- function(cl, x_lab) {
     guides(fill = guide_legend(order = 1, override.aes = list(size = 3))) +
     scale_x_continuous(labels = scales::percent, limits = c(-0.05, 1.05)) +
     scale_y_log10(labels = scales::label_percent(accuracy = 0.001, drop0trailing = TRUE),
-                  limits = range(carriers$share)) +
+                  limits = range(lineage_contrib$share)) +
     labs(title = glue("{class_lab[[cl]]} functions"),
-         subtitle = glue("Lineages found in both habitats carry {scales::percent(pct_shared, 0.1)}"),
+         subtitle = glue("Lineages found in both habitats account for {scales::percent(pct_shared, 0.1)} of expression"),
          x = x_lab, y = "Share of the class's expression (log10)") +
     theme_classic(base_size = 11) +
     theme(panel.grid.major = element_line(colour = "grey90", linetype = "dashed"))
 }
-fig4b <- plot_carriers("vent_only", "Lineage occupancy across background units") +
-  plot_carriers("background_only", "Lineage occupancy across vent units") +
+fig4b <- plot_lineage_contrib("vent_only", "Lineage occupancy across background units") +
+  plot_lineage_contrib("background_only", "Lineage occupancy across vent units") +
   plot_layout(nrow = 1, guides = "collect")
 fig4b
-ggsave("figures/06_fig4B_carriers.svg", fig4b, width = 11, height = 5.5)
+ggsave("figures/06_fig4B_lineage_contributions.svg", fig4b, width = 11, height = 5.5)
 ```
 
 ```{r fig-s5}
-#| fig-width: 6
+#| fig-width: 5
 #| fig-height: 10
 MIN_FUN_BARS <- 50   # lineages with fewer detected functions are left off (as in ALT_05b)
 figs5 <- lineage |>
@@ -260,9 +609,10 @@ figs5 <- lineage |>
   labs(x = "Share of the lineage's detected functions", y = NULL) +
   theme_minimal(base_size = 9) +
   theme(panel.grid.major.y = element_blank(), legend.position = "top",
-        strip.text.y = element_text(angle = 0, hjust = 0, face = "bold"))
+        strip.text.y = element_text(angle = 0, hjust = 0, face = "bold"),
+        axis.text.y = element_text(color = "black"))
 figs5
-ggsave("figures/06_figS5_lineage_class_bars.svg", figs5, width = 6, height = 10)
+ggsave("figures/06_figS5_lineage_class_bars.svg", figs5, width = 5, height = 10)
 ```
 
 # 4. Evidence of prokaryote origin
@@ -378,7 +728,7 @@ ggsave("figures/06_bubbles_relative_expression.svg", fig_bubbles, width = 10, he
 write_csv(null_tbl, "output-tables/06_null_summary.csv")
 write_csv(enrich, "output-tables/06_class_kegg_enrichment.csv")
 write_csv(lineage, "output-tables/06_lineage_classes.csv")
-write_csv(carriers, "output-tables/06_carriers.csv")
+write_csv(lineage_contrib, "output-tables/06_lineage_contributions.csv")
 write_csv(prok_class, "output-tables/06_prok_origin_by_class.csv")
 write_csv(bubble, "output-tables/06_bubbles_relative_expression.csv")
 ```
@@ -389,7 +739,7 @@ write_csv(bubble, "output-tables/06_bubbles_relative_expression.csv")
 stopifnot(
   nrow(units) == 19,
   sum(observed_all$n_observed_full_depth) == nrow(pairs),
-  all(abs(summarise(carriers, s = sum(share), .by = class)$s - 1) < 1e-9),
+  all(abs(summarise(lineage_contrib, s = sum(share), .by = class)$s - 1) < 1e-9),
   !anyNA(enrich$q),
   # the all-protists row sums the lineage rows: each lineage <= community
   all(bubble |> filter(taxon != "All protists") |>
