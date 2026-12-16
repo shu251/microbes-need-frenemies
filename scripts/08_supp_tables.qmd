@@ -26,7 +26,7 @@ section**. No new statistics: every value is read from a CSV an earlier script w
 | B. Metatranscriptome overview | 1, S1, S2 | **Table S2** | a rank choice; b composition | 02, 03 |
 | C. Taxonomic and functional structure | 2, S3 | **Table S3** | a PERMANOVA + PERMDISP; b ΔR²; c Procrustes; d envfit; e dbRDA; g composition PERMANOVA; h group and lineage Cliff's delta (no f: category scan moved to extras/04x) | 04 |
 | D. Vent vs. non-vent functions | 3 | **Table S4** | a KEGG level-B categories; b taxon-specific functions per occurrence class | 03, 05, 06 |
-| E. Lineages expressing vent functions | 4 | **Table S5** | a lineages; b carriers; c null model; d prokaryote-origin evidence | 05, 06 |
+| E. Lineages expressing vent functions | 4 | **Table S5** | a lineages; b lineage contributions; c null model; d prokaryote-origin evidence | 05, 06 |
 | F. Trophic-mode panel | 5, S7 | **Table S6** | a panel genes; b panel vs. all functions; c expression by habitat; d per sample; e experimentally tested genes | 07, 07x |
 | E (long list) | 4 | **Data S1** | every detected taxon-specific function | 05 |
 
@@ -70,13 +70,13 @@ The date each input was written; all should come from the same round of renders.
 
 ```{r input-dates}
 inputs <- c("02_grain_curve", "02_resolution_by_depth",
-            "03_taxa_vent_vs_nonvent_group", "03_taxa_vent_vs_nonvent_L4",
+            "03_taxa_L4_by_unit",
             "03_composition_kegg", "03_kegg_by_habitat",
             "04_env_effects", "04_delta_r2", "04_procrustes_habitat_check", "04_q1_pcoa_envfit",
             "04_q1_dbrda_summary", "04_q1_dbrda_per_variable", "04_q1_imputation_sensitivity",
             "04_composition_permanova", "04_composition_group", "04_composition_taxon",
             "05_pair_class", "05_null_counts",
-            "06_class_kegg_enrichment", "06_lineage_classes", "06_carriers", "06_prok_origin_by_class",
+            "06_class_kegg_enrichment", "06_lineage_classes", "06_lineage_contributions", "06_prok_origin_by_class",
             "07_panel_features", "07_panel_gene_class_counts", "07_panel_vs_all_class_split",
             "07_panel_expression_by_habitat",
             "07x_panel_ko_delta", "07x_panel_unit_depth", "07x_experimental_ko_detection")
@@ -104,17 +104,14 @@ s2a <- read_out("02_grain_curve") |>
 s2a
 ```
 
-**S2b.** Mean (SD) % of scaledTPM per unit, vent vs. non-vent (plume + background), for
-groups and class-level lineages.
+**S2b.** Class-level lineages ("group; class"), one row each. Unit columns (ordered by vent
+field): % of that unit's retained protistan transcript expression (scaledTPM); each column
+sums to 100%. Right-hand columns: mean of the per-unit % over the vent, plume or background
+units (absent = 0%; each unit weighted equally).
 
 ```{r s2b}
-s2b <- bind_rows(
-  read_out("03_taxa_vent_vs_nonvent_group") |> mutate(level = "Group", lineage = cur_group),
-  read_out("03_taxa_vent_vs_nonvent_L4") |> mutate(level = "Class (rank 4)", lineage = taxon_L4)
-) |>
-  transmute(level, group = cur_group, lineage,
-            vent_mean_pct, vent_sd_pct, nonvent_mean_pct, nonvent_sd_pct) |>
-  arrange(level, desc(vent_mean_pct))
+s2b <- read_out("03_taxa_L4_by_unit") |>
+  select(-cur_group, -cur_L4)
 s2b
 ```
 
@@ -246,11 +243,11 @@ s5a <- read_out("06_lineage_classes") |>
 s5a
 ```
 
-**S5b.** Carriers (Figure 4B–C): each lineage's share of vent-function expression at vent
+**S5b.** Lineage contributions (Figure 4B–C): each lineage's share of vent-function expression at vent
 units and of background-function expression at background units.
 
 ```{r s5b}
-s5b <- read_out("06_carriers") |>
+s5b <- read_out("06_lineage_contributions") |>
   transmute(function_class = class, group = cur_group, lineage = taxon, lineage_class,
             n_functions = n_fun, tpm, share_of_class_expression = share,
             occupancy_vent = occ_vent, occupancy_background = occ_bg,
@@ -356,8 +353,8 @@ parts <- c(list(S2a = s2a, S2b = s2b), s3a_e, list(S3g = s3g, S3h = s3h),
 readme <- tribble(
   ~sheet, ~contents, ~on_figure, ~source,
   "S2a", "PERMANOVA R2 and resolved share of expression per taxonomic rank", "Figure S2", "02_grain_curve; 02_resolution_by_depth",
-  "S2b", "Mean (SD) % of expression per group and class lineage, vent vs. non-vent", "Figure 1", "03_taxa_vent_vs_nonvent_group; 03_taxa_vent_vs_nonvent_L4",
-  "S3a", "PERMANOVA and PERMDISP, habitat and vent field", "Figure 2", "04_env_effects",
+  "S2b", "Class-level lineages: % of each unit's retained protistan transcript expression (scaledTPM), units ordered by vent field; then mean of unit % for vent, plume and background units", "Figure 1", "03_taxa_L4_by_unit",
+  "S3a", "PERMANOVA (marginal terms of ~ habitat + vent field) and PERMDISP; field permutations restricted within habitat", "none (Results C text)", "04_env_effects",
   "S3b", "Delta R2 (taxonomy - function), jackknife CI", "Figure S3A", "04_delta_r2",
   "S3c", "Procrustes r, 2-4 axes: all, vents only, habitat removed", "Figure S3B", "04_procrustes_habitat_check",
   "S3d", "envfit on vent PCoA", "Figure 2 (arrows)", "04_q1_pcoa_envfit",
@@ -367,7 +364,7 @@ readme <- tribble(
   "S4a", "KEGG level-B: Cliff's delta, mean share, Fisher enrichment by occurrence class", "Figure 3A-B", "03_composition_kegg; 03_kegg_by_habitat; 06_class_kegg_enrichment",
   "S4b", "Taxon-specific functions per occurrence class", "Figure 3B", "05_pair_class",
   "S5a", "Lineages: functions per class, fraction detected at vents, lineage class", "Figure 4A", "06_lineage_classes",
-  "S5b", "Carriers of vent and background functions", "Figure 4B-C", "06_carriers",
+  "S5b", "Lineage contributions to vent and background function expression", "Figure 4B-C", "06_lineage_contributions",
   "S5c", "Null model: observed vs. permuted class counts (main + all-units runs)", "none", "05_null_counts",
   "S5d", "Prokaryote-origin evidence by class", "Figure 5 (dots)", "06_prok_origin_by_class",
   "S6a", "Panel genes: mode, subcategory, functions per class, Cliff's delta", "Figure 5, Figure S7", "07_panel_features; 07_panel_gene_class_counts; 07x_panel_ko_delta",
@@ -407,7 +404,7 @@ stopifnot(
   near2(s4a$cliffs_delta[s4a$significant], 0.846, 0.001),
   # S4b: class counts
   identical(s4b$n_taxon_specific_functions, c(5176L, 5634L, 9146L, 11159L, 14353L)),
-  # S5b: carrier shares sum to 1 per class; S5a 253 lineages
+  # S5b: lineage contribution shares sum to 1 per class; S5a 253 lineages
   near2(summarise(s5b, s = sum(share_of_class_expression), .by = function_class)$s, 1, 1e-6),
   nrow(s5a) == 253,
   # S6a: 320 panel genes, one row each

@@ -17,7 +17,7 @@ Sections:
 
 1. The panel (features per trophic mode).
 2. Panel taxon-specific functions by class, against all taxon-specific functions (05).
-3. **Fig S7**: class counts per panel gene (how many lineages carry it in each class).
+3. **Fig S7**: class counts per panel gene (how many lineages express it in each class).
 4. **Fig 5** (main): named genes and three panel groups, Alveolata and Excavata lineages. **Supplementary Fig 5**: every lineage.
 5. Panel expression by habitat (share of protistan expression).
 
@@ -170,7 +170,7 @@ panel_mode_class
 
 # 3. Class counts per panel gene (Fig S7)
 
-For each panel gene: the number of lineages carrying it in each class. Grouped by trophic mode and subcategory (a gene in two subcategories appears in both).
+For each panel gene: the number of lineages expressing it in each class. Grouped by trophic mode and subcategory (a gene in two subcategories appears in both).
 
 ```{r fig-s7}
 #| fig-width: 8
@@ -195,7 +195,7 @@ figs7 <- gene_class |>
   geom_col(width = 0.8) +
   scale_fill_manual(values = class_pal, labels = class_lab[CLASSES], breaks = CLASSES, name = NULL) +
   facet_grid(mode + subcategory ~ ., scales = "free_y", space = "free_y") +
-  labs(x = "Lineages carrying the gene", y = NULL) +
+  labs(x = "Lineages expressing the gene", y = NULL) +
   theme_minimal(base_size = 7) +
   theme(legend.position = "top", panel.grid.major.y = element_blank(),
         strip.text.y = element_text(angle = 0, hjust = 0), axis.text = element_text(colour = "black"))
