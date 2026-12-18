@@ -357,7 +357,8 @@ p_grain_r2 <- ggplot(tax_curve, aes(grain, R2, color = matrix)) +
                     name = "Dispersion homogeneous\n(PERMDISP p >= 0.05)") +
   scale_color_manual(values = pal, name = NULL) + # USed Wada random 4-color
   scale_x_continuous(breaks = 2:max_depth) +
-  facet_wrap(~ term) +
+  facet_wrap(~ term, labeller = as_labeller(c(field = "Vent field", vent_bin = "Vent vs. non-vent"))) +  # 2026-12-16: readable strips
+  guides(fill = guide_legend(override.aes = list(shape = 21, colour = "black"))) +  # 2026-12-16: show filled vs open
   labs(x = "taxonomic depth (ranks kept)",
        y = expression(R^2~"(marginal)")) +
   theme_classic(base_size = 12) +
@@ -398,14 +399,15 @@ p_grain_tpm <- ggplot(resolution_by_depth, aes(grain, resolved_frac_tpm)) +
 #| fig-height: 5
 #| fig-width: 13
 (p_grain_r2 | p_grain_tpm) +
-  patchwork::plot_layout(widths = c(2, 1)) +
-  patchwork::plot_annotation(
-    title = "Taxonomic grain: the answer is flat across grain, the coverage is not",
-    subtitle = paste0(
-      "Left: marginal R\u00b2 per term. Dashed = KO function reference; ",
-      "circles = PERMANOVA p < 0.05, triangles = n.s.; filled = homogeneous dispersion.\n",
-      "Right: share of scaledTPM resolving to each depth (taxon count below each bar); ",
-      "rank 4 highlighted."))
+  patchwork::plot_layout(widths = c(2, 1))  # 2026-12-16: code title/subtitle removed for submission (panel letters added in the figure file, as before)
+# Old title/subtitle (kept for reference):
+#  patchwork::plot_annotation(
+#    title = "Taxonomic grain: the answer is flat across grain, the coverage is not",
+#    subtitle = paste0(
+#      "Left: marginal R\u00b2 per term. Dashed = KO function reference; ",
+#      "circles = PERMANOVA p < 0.05, triangles = n.s.; filled = homogeneous dispersion.\n",
+#      "Right: share of scaledTPM resolving to each depth (taxon count below each bar); ",
+#      "rank 4 highlighted."))
 
 # ggsave("figures/tax-level-study-supp.svg", width = 13, height = 5, device = "svg", limitsize = FALSE)
 ```

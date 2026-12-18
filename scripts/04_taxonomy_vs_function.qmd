@@ -396,7 +396,7 @@ coupled_r_fig <- coupling_check |>
   geom_point(size = 5, shape = 21, color = "white", stroke = 1) +
   scale_shape_manual(values = c(`TRUE` = 16, `FALSE` = 1), name = "p < 0.05") +
   scale_x_continuous(breaks = 2:4) +
-  labs(x = "PCoA axes compared", y = "Procrustes r", color = NULL) +
+  labs(x = "PCoA axes compared", y = "Procrustes r", color = NULL, fill = NULL) +  # 2026-12-16: fill = NULL merges the duplicated legend
   theme_classic(base_size = 11)
   
 # All values were p < 0.05
@@ -712,8 +712,8 @@ q1_fig2_plots <- purrr::imap(q1_fig2, function(f, lvl) {
     theme(panel.grid = element_blank())
 })
 
-patchwork::wrap_plots(q1_fig2_plots, nrow = 2, guides = "collect") +
-  patchwork::plot_annotation(tag_levels = "A")
+# patchwork::wrap_plots(q1_fig2_plots, nrow = 2, guides = "collect") +
+#   patchwork::plot_annotation(tag_levels = "A")
 # ggsave("figures/fig2-dbrda-temp.svg", width = 6, height = 9, device = "svg", limitsize = FALSE)
 ```
 
@@ -810,10 +810,10 @@ q1_pcoa_plots <- purrr::imap(q1_pcoa, function(p, lvl) {
 
 
 ```{r q1-pcoa-plot-save}
-#| fig-width: 6
+#| fig-width: 5
 #| fig-height: 9
 patchwork::wrap_plots(q1_pcoa_plots, nrow = 2, guides = "collect")
-# ggsave("figures/pcoa-plot-supp.svg", width = 6, height = 9, device = "svg", limitsize = FALSE)
+ggsave("figures/pcoa-plot-fig2.svg", width = 5, height = 9, device = "svg", limitsize = FALSE)
 ```
 
 Temperature continues to be the main environmental variable assocaited with protist taxonomic composition and distribution. Across the vent sites samples, temperature explained 5.5% of the variation and this remained with and without vent field considered. pH and Mg (CH4 was found to be redundant) did not add any major explanatory variables. 

@@ -397,7 +397,7 @@ fig_expr <- panel_expr |>
   ggplot(aes(mean_share, subcategory, colour = habitat3)) +
   geom_point(size = 2) +
   scale_colour_manual(values = color_habitat3, name = NULL) +
-  scale_x_log10(labels = scales::label_percent(accuracy = 0.001, drop0trailing = TRUE)) +
+  scale_x_log10(labels = scales::label_percent(accuracy = 0.0001, drop0trailing = TRUE)) +  # 2026-12-16: was 0.001, which printed 1e-6 as "0%"
   facet_grid(mode ~ ., scales = "free_y", space = "free_y") +
   labs(x = "Mean share of protistan expression (log10)", y = NULL) +
   theme_bw(base_size = 8) +
