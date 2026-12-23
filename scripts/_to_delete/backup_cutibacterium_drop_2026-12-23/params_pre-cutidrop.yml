@@ -1,0 +1,35 @@
+# params.yml -- shared analysis parameters (overhaul, 2026-12)
+# Change a value here, never inline in a script. _setup.R reads this file into
+# `params`, and the helpers in R/ take their defaults from it.
+# Keep this file ASCII: under a C locale yaml::read_yaml() stops at the first
+# non-ASCII byte and every key below it silently disappears.
+
+# --- data set (prep_paired(), built once at the end of 02) ---
+fields: ["Gorda Ridge", "Von Damm", "Piccard"]   # Axial excluded
+depth: 4                     # curated lineage rank used as `taxon` (chosen in 02)
+transcript_min_tpm: 0        # no per-transcript floor (Sarah, 2026-12-07: fixed 5 TPM and per-million floors failed the 02-04 depth/dispersion checks)
+
+# --- detection in a sample unit (unit_expression()) ---
+# Detected = unit total >= detect_min_tpm scaledTPM AND >= detect_min_per_million
+# of that unit's retained expression. The per-million floor only binds in units
+# above 100k TPM (the deep non-vent units).
+detect_min_tpm: 1
+detect_min_per_million: 10
+
+# --- habitat classes of taxon-specific functions (05) ---
+# "Appeared" rule: a taxon-specific function belongs to a habitat when it is
+# detected in >= min_units units of that habitat.
+min_units: 1
+# Habitats counted as vent-influenced; everything else is background water.
+vent_influenced: ["Vent", "Plume"]
+# Depth-thinned null: number of thinning draws to the common depth.
+null_draws: 10
+
+# --- community matrices (02-04 only) ---
+prevalence_min_libraries: 4  # feature kept if detected in >= 4 of 21 libraries
+transform: "rclr"            # Aitchison distance = rclr + Euclidean
+
+# --- reproducibility and tests ---
+seed: 20260730
+permutations: 9999           # PERMANOVA / PERMDISP / Procrustes / dbRDA
+fdr_alpha: 0.05              # Benjamini-Hochberg

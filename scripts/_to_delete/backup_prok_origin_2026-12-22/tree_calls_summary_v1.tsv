@@ -1,0 +1,16 @@
+call	supported	n
+eukaryotic		5
+eukaryotic	false	727
+eukaryotic	true	332
+mixed		60
+mixed	false	158
+mixed	true	79
+prok_close		15
+prok_close	false	148
+prok_close	true	81
+prok_sister		28
+prok_sister	false	369
+prok_sister	true	147
+prok_sister_shared		16
+prok_sister_shared	false	161
+prok_sister_shared	true	46

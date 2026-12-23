@@ -31,7 +31,7 @@ suppressPackageStartupMessages({
 params <- yaml::read_yaml("config/params.yml")
 set.seed(params$seed)
 
-for (f in c("data", "taxonomy", "presence", "kegg", "stats")) source(file.path("R", paste0(f, ".R")))
+for (f in c("data", "taxonomy", "presence", "kegg", "stats", "seed_origin")) source(file.path("R", paste0(f, ".R")))
 
 sample_meta <- readr::read_csv("config/sample_metadata.csv", show_col_types = FALSE) |>
   resolve_sample_unit()

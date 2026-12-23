@@ -162,7 +162,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>paired <span class="ot">&lt;-</span> <span class="fu">load_paired</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stderr">
-<pre><code>[load_paired] data/processed/paired_L4.RData (built 2026-12-07 08:27)</code></pre>
+<pre><code>[load_paired] data/processed/paired_L4.RData (built 2026-12-07 06:27)</code></pre>
 </div>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>units  <span class="ot">&lt;-</span> <span class="fu">unit_table</span>(paired) <span class="sc">|&gt;</span></span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">bin =</span> <span class="fu">if_else</span>(habitat3 <span class="sc">==</span> <span class="st">"Vent"</span>, <span class="st">"Vent"</span>, <span class="st">"Non-vent"</span>))</span>
@@ -378,18 +378,17 @@ Figure&nbsp;2
 <span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(cur_L4, taxon, ko_id, ko_name, class, origin)</span>
 <span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="fu">count</span>(exc, class, origin)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code># A tibble: 9 × 3
+<pre><code># A tibble: 8 × 3
   class           origin                         n
   &lt;chr&gt;           &lt;chr&gt;                      &lt;int&gt;
-1 background_only eukaryote-seeded              16
-2 background_only prokaryote-origin evidence     1
-3 plume_only      eukaryote-seeded               4
-4 shared          animal/plant/fungal-seeded     1
-5 shared          eukaryote-seeded              59
-6 shared          prokaryote-origin evidence     3
-7 vent_only       animal/plant/fungal-seeded     1
-8 vent_only       eukaryote-seeded              33
-9 vent_only       prokaryote-origin evidence    40</code></pre>
+1 background_only eukaryote-seeded               9
+2 background_only prokaryote-origin evidence     8
+3 plume_only      eukaryote-seeded               3
+4 plume_only      prokaryote-origin evidence     1
+5 shared          eukaryote-seeded              50
+6 shared          prokaryote-origin evidence    13
+7 vent_only       eukaryote-seeded              18
+8 vent_only       prokaryote-origin evidence    56</code></pre>
 </div>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>ncat <span class="ot">&lt;-</span> <span class="fu">distinct</span>(brite_map, ko_id, n_cat)</span>
 <span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>rel <span class="ot">&lt;-</span> kegg_unit <span class="sc">|&gt;</span> <span class="fu">summarise</span>(<span class="at">mapped =</span> <span class="fu">sum</span>(tpm), <span class="at">.by =</span> unit) <span class="sc">|&gt;</span></span>
@@ -420,19 +419,19 @@ Figure&nbsp;2
  2 Metamonada (… K016… cynT, … vent… proka… 0.00168      0          0.000000756 
  3 Anaeramoeba   K224… ppk2; … vent… proka… 0.00162      9.00e-7    0.000000547 
  4 Anaeramoeba   K004… ccoN; … vent… proka… 0.000832     4.55e-7    0.000000818 
- 5 Anaeramoeba   K025… napA; … vent… eukar… 0.000776     1.83e-7    0.000000379 
+ 5 Anaeramoeba   K025… napA; … vent… proka… 0.000776     1.83e-7    0.000000379 
  6 Metamonada (… K172… sqr; s… vent… proka… 0.000691     0          0           
  7 Metamonada (… K004… ncd2, … vent… proka… 0.000663     0          0.000000359 
  8 Barthelona    K021… ATPF1G… vent… proka… 0.000283     0          0           
  9 Euglenozoa    K172… soxY; … vent… proka… 0.000235     5.83e-7    0.000000113 
-10 Barthelona    K016… FBA, f… vent… eukar… 0.000214     0          0.00000151  
+10 Barthelona    K016… FBA, f… vent… proka… 0.000214     0          0.00000151  
 11 Euglenozoa    K172… soxA; … vent… proka… 0.000151     0          0           
 12 Euglenozoa    K022… COX6B;… vent… eukar… 0.000120     0          0.00000449  
 13 Anaeramoeba   K004… ncd2, … vent… proka… 0.000101     0          0.000000185 
 14 Euglenozoa    K021… ATPF1B… vent… proka… 0.0000543    2.01e-5    0           
 15 Anaeramoeba   K172… sqr; s… vent… proka… 0.0000443    1.82e-7    0.000000181 
 16 Dysnectes     K172… soxB; … vent… proka… 0.0000398    0          0           
-17 Metamonada (… K010… ppdK; … vent… eukar… 0.0000361    0          0           
+17 Metamonada (… K010… ppdK; … vent… proka… 0.0000361    0          0           
 18 Dysnectes     K006… E2.2.1… vent… proka… 0.0000349    0          0           
 19 Anaeramoeba   K021… ATPF1B… vent… proka… 0.0000323    0          0           
 20 Metamonada (… K002… sdhA, … vent… proka… 0.0000280    0          0.0000000921
@@ -805,7 +804,7 @@ Figure&nbsp;7
 <div class="cell-output cell-output-stdout">
 <pre><code>R version 4.6.0 (2026-04-24)
 Platform: aarch64-apple-darwin23
-Running under: macOS Sequoia 15.8.3
+Running under: macOS Sequoia 15.8.4
 
 Matrix products: default
 BLAS:   /Library/Frameworks/R.framework/Versions/4.6/Resources/lib/libRblas.0.dylib 
@@ -814,7 +813,7 @@ LAPACK: /Library/Frameworks/R.framework/Versions/4.6/Resources/lib/libRlapack.dy
 locale:
 [1] en_US.UTF-8/en_US.UTF-8/en_US.UTF-8/C/en_US.UTF-8/en_US.UTF-8
 
-time zone: America/Chicago
+time zone: America/Los_Angeles
 tzcode source: internal
 
 attached base packages:

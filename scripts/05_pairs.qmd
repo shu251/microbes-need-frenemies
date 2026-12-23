@@ -44,27 +44,18 @@ count(pair_class, class)
 
 ## Evidence of prokaryote origin
 
-Some transcripts assigned to protist lineages have a prokaryotic best hit (eggNOG seed ortholog). They are kept and labelled, not removed: they could be horizontal gene transfer, consortia or symbionts, or contamination (decision 2026-11-29). A transcript is **prokaryote-seeded** when its seed-ortholog taxon is one of the prokaryote taxids below or its gene id has the MAG form `ABCD12345678_gene123`. A taxon-specific function carries **evidence of prokaryote origin** when >= 50% of its scaledTPM is prokaryote-seeded.
+Some transcripts assigned to protist lineages have a prokaryotic best hit (eggNOG seed ortholog). They are kept and labelled, not removed: they could be horizontal gene transfer, consortia or symbionts, or contamination (decision 2026-11-29). Each seed-ortholog taxon is placed in the NCBI taxonomy (`R/seed_origin.R`, shared with `scripts/prok_origin_ABC.R`). A transcript is **prokaryote-seeded** when that lineage is Bacteria or Archaea, or its gene id has the MAG form `ABCD12345678_gene123`. This replaced a hand-typed list of 14 prokaryote and 9 animal/plant/fungal taxids on 2026-12-18. A taxon-specific function carries **evidence of prokaryote origin** when >= 50% of its scaledTPM is prokaryote-seeded; every other function is **eukaryote-seeded** (protist, animal, plant or fungal best hit). A separate animal/plant/fungal label was dropped on 2026-12-18 (Sarah): with full NCBI lineages it covered ~39% of functions and mostly reflected which reference genomes eggNOG holds.
 
 ```{r prok-origin}
-PROK_TAXIDS <- c("572480", "944547", "367737", "944546", "267747", "929558", "1165841",
-                 "525898", "387093", "563040", "749222", "598659", "709032", "326298")
-APF_TAXIDS  <- c("6412", "6500", "6211", "126957", "7719", "45351", "4006", "3983", "109760")
+seeds <- seed_types(paired$seed_ortholog)   # NCBI lineage of every seed taxid (cached in data/external/)
+count(seeds, seed_type)
 
 origin <- paired |>
-  mutate(taxid = str_extract(seed_ortholog, "^[0-9]+"),
-         gene  = str_remove(seed_ortholog, "^[0-9]+\\."),
-         seed  = case_when(taxid %in% PROK_TAXIDS                          ~ "prok",
-                           str_detect(gene, "^[A-Z]{4}[0-9]{8}_gene[0-9]+$") ~ "prok",
-                           taxid %in% APF_TAXIDS                           ~ "apf",
-                           TRUE                                            ~ "euk")) |>
-  summarise(tpm = sum(scaledTPM), .by = all_of(c(BY, "seed"))) |>
-  mutate(frac = tpm / sum(tpm), .by = all_of(BY)) |>
-  select(-tpm) |>
-  pivot_wider(names_from = seed, values_from = frac, values_fill = 0, names_prefix = "frac_") |>
-  mutate(origin = case_when(frac_prok >= 0.5 ~ "prokaryote-origin evidence",
-                            frac_apf  >= 0.5 ~ "animal/plant/fungal-seeded",
-                            TRUE             ~ "eukaryote-seeded"))
+  left_join(select(seeds, seed_ortholog, seed_type), by = "seed_ortholog") |>
+  summarise(frac_prok = sum(scaledTPM[seed_type %in% "prokaryote"]) / sum(scaledTPM),
+            .by = all_of(BY)) |>
+  mutate(origin = if_else(coalesce(frac_prok, 0) >= 0.5,
+                          "prokaryote-origin evidence", "eukaryote-seeded"))
 
 pair_class <- left_join(pair_class, select(origin, all_of(BY), origin), by = BY)
 count(pair_class, class, origin)

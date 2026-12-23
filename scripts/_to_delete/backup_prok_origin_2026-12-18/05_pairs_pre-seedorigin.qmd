@@ -1,0 +1,162 @@
+---
+title: "05 - Taxon-specific functions: detection, habitat classes and the depth-thinned null"
+date: last-modified
+---
+
+This script builds the one table the rest of the presence/absence chain reads (06 vent signature, 07 trophic panel). A **taxon-specific function** is one lineage (curated rank 4, `cur_L4`) x one KO. Its expression in a sample unit is the sum of its **transcripts**, averaged over replicate libraries.
+
+Rules (all from `config/params.yml`):
+
+- **Detected** in a unit: >= `detect_min_tpm` (1) scaledTPM and >= `detect_min_per_million` (10) per million of the unit's retained expression.
+- **Habitats**: Vent, Plume, Background (`habitat3`). Vent-influenced = Vent + Plume.
+- **Class** ("appeared" rule, `min_units` = 1): `vent_only` (at >= 1 vent unit, never in background; plume allowed), `plume_only` (plume only, never at a vent or in background), `shared` (vent or plume, and background), `background_only`, `not_detected`. Plume-only functions got their own class on 2026-12-07 (Sarah): they were 52% of the old vent-influenced class.
+- **Depth-thinned null**: are the class counts different from what the same units give when habitat labels are shuffled within field, after thinning every unit to a common depth?
+
+Outputs (`output-tables/`): `05_pair_unit.csv.gz` (unit x function expression), `05_pair_class.csv` (one row per function), `05_null_counts.csv` and `05_null_features.csv` (null summary and per-function robustness).
+
+```{r setup}
+#| message: false
+#| warning: false
+source(if (file.exists("_setup.R")) "_setup.R" else "scripts/_setup.R")
+```
+
+# Data
+
+```{r data}
+#| message: true
+paired <- load_paired()          # built at the end of 02
+units  <- unit_table(paired)
+BY     <- c("cur_L4", "ko_id")   # taxon-specific function
+
+count(units, habitat3, field)
+```
+
+# Detection and habitat classes
+
+```{r classes}
+ue <- unit_expression(paired, BY)
+pair_class <- habitat_presence(ue, units, BY) |>
+  left_join(distinct(paired, cur_L4, cur_group, cur_phylum, resolved_L4), by = "cur_L4") |>
+  mutate(taxon = taxon_label_unique(cur_L4))
+
+count(pair_class, class)
+```
+
+## Evidence of prokaryote origin
+
+Some transcripts assigned to protist lineages have a prokaryotic best hit (eggNOG seed ortholog). They are kept and labelled, not removed: they could be horizontal gene transfer, consortia or symbionts, or contamination (decision 2026-11-29). A transcript is **prokaryote-seeded** when its seed-ortholog taxon is one of the prokaryote taxids below or its gene id has the MAG form `ABCD12345678_gene123`. A taxon-specific function carries **evidence of prokaryote origin** when >= 50% of its scaledTPM is prokaryote-seeded.
+
+```{r prok-origin}
+PROK_TAXIDS <- c("572480", "944547", "367737", "944546", "267747", "929558", "1165841",
+                 "525898", "387093", "563040", "749222", "598659", "709032", "326298")
+APF_TAXIDS  <- c("6412", "6500", "6211", "126957", "7719", "45351", "4006", "3983", "109760")
+
+origin <- paired |>
+  mutate(taxid = str_extract(seed_ortholog, "^[0-9]+"),
+         gene  = str_remove(seed_ortholog, "^[0-9]+\\."),
+         seed  = case_when(taxid %in% PROK_TAXIDS                          ~ "prok",
+                           str_detect(gene, "^[A-Z]{4}[0-9]{8}_gene[0-9]+$") ~ "prok",
+                           taxid %in% APF_TAXIDS                           ~ "apf",
+                           TRUE                                            ~ "euk")) |>
+  summarise(tpm = sum(scaledTPM), .by = all_of(c(BY, "seed"))) |>
+  mutate(frac = tpm / sum(tpm), .by = all_of(BY)) |>
+  select(-tpm) |>
+  pivot_wider(names_from = seed, values_from = frac, values_fill = 0, names_prefix = "frac_") |>
+  mutate(origin = case_when(frac_prok >= 0.5 ~ "prokaryote-origin evidence",
+                            frac_apf  >= 0.5 ~ "animal/plant/fungal-seeded",
+                            TRUE             ~ "eukaryote-seeded"))
+
+pair_class <- left_join(pair_class, select(origin, all_of(BY), origin), by = BY)
+count(pair_class, class, origin)
+```
+
+# Depth-thinned null
+
+Under the "appeared" rule a deeper unit detects more functions just by depth, and background units are among the deepest. The null thins every unit to the depth of the shallowest one (`params$null_draws` draws) and permutes which unit in each field is vent, plume or background (the number of each is kept). With three labels there are too many labelings to enumerate, so 2,000 are sampled.
+
+The shallowest unit sets the common depth for all of them. **Main result: `drop_shallowest`** (Sarah, 2026-12-07): the shallowest unit (White Castle, about 14,500 scaledTPM) is left out so the others are thinned to about 48,000. `all_units` keeps it and is reported as a sensitivity check.
+
+```{r unit-depth}
+unit_depth <- ue |>
+  summarise(total = sum(floor(tpm)), .by = c(unit, habitat3, field)) |>
+  arrange(total)
+unit_depth
+NULL_DROP <- unit_depth$unit[1]   # shallowest unit
+NULL_DROP
+```
+
+```{r null}
+#| message: true
+nulls <- list(drop_shallowest = presence_null(ue, units, BY, drop_units = NULL_DROP),   # main
+              all_units = presence_null(ue, units, BY))                                   # sensitivity
+
+null_counts <- imap(nulls, \(x, nm) mutate(x$summary, run = nm, depth = x$depth,
+                                           n_labelings = x$n_labelings, .before = 1)) |>
+  list_rbind()
+null_counts |> mutate(across(where(is.double), \(x) signif(x, 3)))
+```
+
+Read: `observed` is the mean count over thinning draws with the true labels. `p_greater` is the share of labelings with a count at least as large. A vent-only count inside the null range means the vent-only signal is no larger than relabelling the same units would give.
+
+```{r null-figure}
+#| fig-width: 7
+#| fig-height: 3.5
+imap(nulls, \(x, nm) mutate(x$null, run = nm)) |>
+  list_rbind() |>
+  filter(class != "not_detected") |>
+  mutate(class = factor(class, levels = levels(pair_class$class))) |>
+  ggplot(aes(x = count)) +
+  geom_histogram(bins = 30, fill = "grey75") +
+  geom_vline(data = filter(null_counts, class != "not_detected"),
+             aes(xintercept = observed), colour = "#b74a70", linewidth = 0.8) +
+  facet_grid(run ~ class, scales = "free_x") +
+  theme_classic() +
+  labs(x = "taxon-specific functions", y = "labelings",
+       title = "Class counts: observed (line) vs within-field relabelling (bars)")
+```
+
+# Check against the ALT scripts
+
+With plume counted as non-vent (the ALT rule), the classes should reproduce the ALT_05b counts (Nov 28: 5,176 vent-only, 4,340 shared, 21,599 non-vent-only).
+
+```{r alt-check}
+alt <- complete_units(ue, units, BY) |>
+  summarise(n_vent = sum(detected & habitat3 == "Vent"),
+            n_nonvent = sum(detected & habitat3 != "Vent"),
+            n_bg = sum(detected & habitat3 == "Background"), .by = all_of(BY)) |>
+  mutate(alt_class = case_when(n_vent >= 1 & n_bg == 0 ~ "vent_only",
+                               n_vent >= 1 & n_nonvent >= 1 ~ "shared",
+                               n_nonvent >= 1 ~ "nonvent_only",
+                               TRUE ~ "below_filter"))
+count(alt, alt_class)
+# the new vent_only class is the ALT vent-only class
+stopifnot(sum(alt$alt_class == "vent_only") == sum(pair_class$class == "vent_only"))
+```
+
+# Save
+
+```{r save}
+dir.create("output-tables", showWarnings = FALSE)
+ue |>
+  select(unit, habitat3, field, all_of(BY), tpm, share, detected) |>
+  write_csv("output-tables/05_pair_unit.csv.gz")
+write_csv(pair_class, "output-tables/05_pair_class.csv")
+write_csv(null_counts, "output-tables/05_null_counts.csv")
+imap(nulls, \(x, nm) mutate(x$features, run = nm)) |> list_rbind() |>
+  write_csv("output-tables/05_null_features.csv")
+```
+
+# QC
+
+```{r qc}
+stopifnot(
+  n_distinct(units$unit) == 19,
+  identical(sort(unique(as.character(units$habitat3))), c("Background", "Plume", "Vent")),
+  !anyDuplicated(select(pair_class, all_of(BY))),
+  all(pair_class$n_vent <= sum(units$habitat3 == "Vent")),
+  all(pair_class$n_background <= sum(units$habitat3 == "Background")),
+  !anyNA(pair_class$origin),
+  all(abs(map_dbl(nulls, \(x) sum(x$summary$observed)) -
+          map_dbl(nulls, \(x) nrow(x$features))) < 1e-6)
+)
+```
